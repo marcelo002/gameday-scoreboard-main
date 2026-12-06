@@ -94,7 +94,7 @@ class FlightsApp final : public espn::App {
   // A fresh read found no planes.
   bool idle_skip(int64_t now) const override;
   // Off-screen checks, no more often.
-  static const uint32_t kIdleCheckMs = 120 * 1000;
+  static constexpr uint32_t kIdleCheckMs = 120 * 1000;
   bool request(int64_t now, espn::AppRequest &out) override;
   bool parse(espn::AppStream &in, int64_t now) override;
   void apply(bool ok, int64_t now) override;
