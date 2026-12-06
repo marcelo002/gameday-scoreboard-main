@@ -92,6 +92,24 @@ inline MainView main_view(Display d, bool demo, bool night, bool busy) {
   return night && !busy ? MainView::CLOCK : MainView::APP;
 }
 
+// The idle display's pick; GAMEDAY for none.
+// turn: which page in turn, from the clock.
+inline Display idle_app_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty, uint32_t turn) {
+  if (!home || !idle_shows_app(show))
+    return Display::GAMEDAY;
+  const bool weather = display_has(mask, (int) Display::WEATHER);
+  const bool flights = display_has(mask, (int) Display::FLIGHTS);
+  bool want_flights = show == (uint8_t) IdleShow::FLIGHTS || (show == (uint8_t) IdleShow::ROTATE && turn % 2 == 1);
+  // No planes nearby: Weather's turn.
+  if (want_flights && (!flights || (sky_empty && weather)))
+    want_flights = false;
+  if (want_flights)
+    return Display::FLIGHTS;
+  if (weather)
+    return Display::WEATHER;
+  return flights ? Display::FLIGHTS : Display::GAMEDAY;
+}
+
 // Off or dim with a display on the main area.
 inline bool app_main_dim(uint8_t idle_show, bool clock_valid, bool connected, bool busy, bool area_busy) {
   return idle_show == (uint8_t) IdleShow::OFF && clock_valid && connected && !busy && !area_busy;
@@ -558,6 +576,7 @@ struct AppEnv {
   uint32_t (*ms)(){nullptr};  // millis(), for animations; null is 0
   const LandSet *land{nullptr};  // the map landmarks, main loop only
   bool still{false};  // night hours or Off or dim: no motion
+  bool idle_sky{false};  // idle display wants planes checked
 };
 
 inline AppEnv &app_env() {
@@ -622,6 +641,8 @@ class App {
   virtual uint32_t night_poll_ms(int64_t /*now*/) const { return 0; }
   // Neither on screen nor behind the clock: 0 never reads.
   virtual uint32_t idle_poll_ms(int64_t /*now*/) const { return 0; }
+  // Nothing worth an idle display's turn now.
+  virtual bool idle_skip(int64_t /*now*/) const { return false; }
   // A home it keeps for others; false for none.
   virtual bool home(int32_t & /*lat_e4*/, int32_t & /*lon_e4*/, std::string * /*place*/) const { return false; }
   // A warning for every display's ticker; "" for none.

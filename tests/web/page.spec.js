@@ -3296,6 +3296,59 @@ test("the idle display posts its choice, shows the dim level for Off or dim, and
   await expect(page.locator("#nightRows")).toBeHidden();
 });
 
+test("the idle display offers weather and flights, their timing, and dark at night", async ({ page, request }) => {
+  await reset(request, { flights: { home: "40.6413,-73.7781" } });
+  await page.goto("/");
+  const idle = page.getByRole("combobox", { name: /^Idle display/ });
+  await expect(page.locator("#idleTurnRow")).toBeHidden();
+  await expect(page.locator("#idleSoonRow")).toBeHidden();
+  await idle.selectOption("6");
+  await expectSet(request, { idle: "6" });
+  await expect(page.locator("#idleHint")).toContainText("weather at home");
+  await expect(page.locator("#idleSoonRow")).toBeVisible();
+  await expect(page.locator("#idleTurnRow")).toBeHidden();
+  await expect(page.locator("#idleHome")).toBeHidden();
+  await idle.selectOption("8");
+  await expectSet(request, { idle: "8" });
+  await expect(page.locator("#idleTurnRow")).toBeVisible();
+  const turn = page.getByRole("combobox", { name: "Each for" });
+  await expect(turn).toHaveValue("2");
+  await turn.selectOption("5");
+  await expectSet(request, { idleturn: "5" });
+  const soon = page.getByRole("combobox", { name: /^Next game back/ });
+  await expect(soon).toHaveValue("60");
+  await soon.selectOption("30");
+  await expectSet(request, { idlesoon: "30" });
+  await page.getByRole("switch", { name: "Night hours" }).click();
+  await expectSet(request, { night: "1" });
+  const dark = page.getByRole("switch", { name: "Dark at night" });
+  await dark.click();
+  await expectSet(request, { nightdark: "1" });
+  const st = await deviceState(request);
+  expect([st.idle, st.idleturn, st.idlesoon, st.nightdark]).toEqual([8, 5, 30, true]);
+  await page.reload();
+  await expect(turn).toHaveValue("5");
+  await expect(soon).toHaveValue("30");
+  await expect(dark).toBeChecked();
+
+  // No home yet: the page says so.
+  await reset(request, { idle: 7 });
+  await page.reload();
+  await expect(page.locator("#idleHome")).toBeVisible();
+  await reset(request, { idle: 8, idle_view: "weather", flights: { home: "40.6413,-73.7781" } });
+  await page.reload();
+  await expect(page.locator("#idleNow")).toHaveText("Showing the weather until a game you follow starts.");
+  await reset(request, { idle: 8, idle_view: "clock", night: true, night_now: true, nightdark: true, dark: true });
+  await page.reload();
+  await expect(page.locator("#idleNow")).toHaveText("The panel is dark for the night hours until a game you follow starts.");
+  // Firmware without them leaves the rows out.
+  await reset(request, { idle: 8, idleturn: null, idlesoon: null, nightdark: null, night: true });
+  await page.reload();
+  await expect(page.locator("#idleTurnRow")).toBeHidden();
+  await expect(page.locator("#idleSoonRow")).toBeHidden();
+  await expect(page.locator("#nightDarkRow")).toBeHidden();
+});
+
 test("the idle display keeps each tap through a slow re-read", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");

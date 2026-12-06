@@ -73,8 +73,8 @@ struct Settings {
   int watchstay{60};
   // The idle display and the night hours (IdlePrefs' defaults)
   int idle{0}, idledim{0}, nightstart{kNightStartDefault}, nightend{kNightEndDefault},
-      nightbri{kNightBrightnessDefault};
-  bool night{false};
+      nightbri{kNightBrightnessDefault}, idleturn{kIdleTurnDefault}, idlesoon{kIdleSoonDefault};
+  bool night{false}, nightdark{false};
   Bet bets[kBetSlots]{};
   Prop props[kPropSlots]{};
   FavPlayer players[kPlayerSlots]{};
@@ -182,7 +182,10 @@ void load(Settings &s, JsonObjectConst o) {
   num("idle", s.idle);
   num("idledim", s.idledim);
   num("nightbri", s.nightbri);
+  num("idleturn", s.idleturn);
+  num("idlesoon", s.idlesoon);
   flag("night", s.night);
+  flag("nightdark", s.nightdark);
   if (o["nightstart"].is<const char *>())
     s.nightstart = parse_hhmm(o["nightstart"].as<const char *>());
   if (o["nightend"].is<const char *>())
@@ -393,6 +396,9 @@ void apply(Settings &s, const SetOp &op) {
     case SetKind::NIGHT_START: s.nightstart = op.value; break;
     case SetKind::NIGHT_END: s.nightend = op.value; break;
     case SetKind::NIGHT_BRI: s.nightbri = op.value; break;
+    case SetKind::NIGHT_DARK: s.nightdark = op.on; break;
+    case SetKind::IDLE_TURN: s.idleturn = op.value; break;
+    case SetKind::IDLE_SOON: s.idlesoon = op.value; break;
   }
 }
 
@@ -449,6 +455,9 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["nightstart"] = clock_hhmm(s.nightstart);
   doc["nightend"] = clock_hhmm(s.nightend);
   doc["nightbri"] = s.nightbri;
+  doc["nightdark"] = s.nightdark;
+  doc["idleturn"] = s.idleturn;
+  doc["idlesoon"] = s.idlesoon;
   JsonArray bets = doc["bets"].to<JsonArray>();
   for (int i = 0; i < kBetSlots; i++) {
     const Bet &b = s.bets[i];
@@ -698,7 +707,11 @@ void test_parse_set() {
   SCHECK(parse_set("idle", "0", op, kFavMax) && op.value == 0, "idle 0");
   SCHECK(parse_set("idle", "5", op, kFavMax) && op.kind == SetKind::IDLE && op.value == (int) IdleShow::LOGO,
          "idle 5 is the Team logo");
-  SCHECK(!parse_set("idle", "6", op, kFavMax), "idle 6 is past the choices");
+  SCHECK(parse_set("idle", "8", op, kFavMax) && op.value == (int) IdleShow::ROTATE, "idle 8 is weather and flights");
+  SCHECK(!parse_set("idle", "9", op, kFavMax), "idle 9 is past the choices");
+  SCHECK(parse_set("nightdark", "1", op, kFavMax) && op.kind == SetKind::NIGHT_DARK && op.on, "nightdark 1");
+  SCHECK(parse_set("idleturn", "0", op, kFavMax) && op.kind == SetKind::IDLE_TURN && op.value == 1, "idleturn clamps up");
+  SCHECK(parse_set("idlesoon", "-3", op, kFavMax) && op.kind == SetKind::IDLE_SOON && op.value == 0, "idlesoon 0 is never");
   SCHECK(!parse_set("idle", "-1", op, kFavMax), "idle -1");
   SCHECK(parse_set("idledim", "0", op, kFavMax) && op.kind == SetKind::IDLE_DIM && op.value == 0, "idledim 0 is dark");
   SCHECK(parse_set("idledim", "300", op, kFavMax) && op.value == kIdleDimMax, "idledim clamps down");

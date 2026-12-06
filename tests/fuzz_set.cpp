@@ -193,6 +193,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       case SetKind::NIGHT_BRI:
         require(op.value >= kNightBriMin && op.value <= kNightBriMax, "the night brightness is out of range", k, v);
         break;
+      case SetKind::IDLE_TURN:
+        require(op.value >= 1 && op.value <= kIdleTurnMax, "the idle turn is out of range", k, v);
+        break;
+      case SetKind::IDLE_SOON:
+        require(op.value >= 0 && op.value <= kIdleSoonMax, "the idle lead time is out of range", k, v);
+        break;
       case SetKind::NIGHT_START:
       case SetKind::NIGHT_END:
         require(op.value >= 0 && op.value < kDayMinutes, "the night time is past the day", k, v);
