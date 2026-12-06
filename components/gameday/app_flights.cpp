@@ -414,6 +414,16 @@ bool FlightsApp::lit(int64_t now) const {
   return prefs_home(this->prefs_).valid() && this->got_s_ != 0 && now - this->got_s_ <= kOldS && this->near_.n > 0;
 }
 
+bool FlightsApp::idle_skip(int64_t now) const {
+  return prefs_home(this->prefs_).valid() && this->got_s_ != 0 && now - this->got_s_ <= kOldS && this->near_.n == 0;
+}
+
+uint32_t FlightsApp::idle_poll_ms(int64_t now) const {
+  if (!espn::app_env().idle_sky)
+    return 0;
+  return std::max<uint32_t>(this->poll_ms(now), kIdleCheckMs);
+}
+
 void FlightsApp::shown(bool on) {
   if (on) {
     this->list_ = false;

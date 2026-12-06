@@ -412,6 +412,8 @@ void GamedayComponent::setup() {
     this->idle_prefs_.night_start = ::espn::kNightStartDefault;
     this->idle_prefs_.night_end = ::espn::kNightEndDefault;
   }
+  if (this->idle_prefs_.night_dark > 1)
+    this->idle_prefs_.night_dark = 0;
   this->split_pref_ = global_preferences->make_preference<SplitPrefs>(fnv1_hash("gameday_split_v1"));
   if (!this->split_pref_.load(&this->split_prefs_) || this->split_prefs_.show >= ::espn::kSplitCount)
     this->split_prefs_ = SplitPrefs{};
@@ -2399,6 +2401,51 @@ void GamedayComponent::set_night_bri(int level) {
   this->rebuild_state_(&this->last_fields_);
 }
 
+void GamedayComponent::set_night_dark(bool on) {
+  if ((on ? 1 : 0) == this->idle_prefs_.night_dark)
+    return;
+  this->idle_prefs_.night_dark = on ? 1 : 0;
+  this->save_idle_prefs_();
+  ESP_LOGI(TAG, "Dark at night: %s", on ? "on" : "off");
+  this->idle_changed_(false);
+}
+
+void GamedayComponent::set_idle_turn(int minutes) {
+  const uint8_t b = (uint8_t) ::espn::idle_turn_minutes((uint8_t) std::max(0, std::min(minutes, 255)));
+  if (b == ::espn::idle_turn_minutes(this->idle_prefs_.turn))
+    return;
+  this->idle_prefs_.turn = b;
+  this->save_idle_prefs_();
+  this->idle_changed_(false);
+}
+
+void GamedayComponent::set_idle_soon(int minutes) {
+  const uint8_t b = ::espn::idle_soon_byte(minutes);
+  if (::espn::idle_soon_minutes(b) == ::espn::idle_soon_minutes(this->idle_prefs_.soon))
+    return;
+  this->idle_prefs_.soon = b;
+  this->save_idle_prefs_();
+  this->idle_changed_(false);
+}
+
+// The team's or a favorite's game, about to start.
+bool GamedayComponent::idle_soon_() const {
+  const int minutes = ::espn::idle_soon_minutes(this->idle_prefs_.soon);
+  if (minutes == 0 || !this->clock_set_())
+    return false;
+  const int64_t now = (int64_t) this->time_->timestamp_now();
+  auto soon = [&](const GameSnapshot &g) {
+    return g.valid && g.state == GameState::PRE && !g.time_tbd && ::espn::idle_soon(g.kickoff_epoch, now, minutes);
+  };
+  if (this->favorites_mode_()) {
+    for (const auto &e : this->fav_)
+      if (soon(e.game))
+        return true;
+    return false;
+  }
+  return !this->live_mode_() && soon(this->game_);
+}
+
 // Rescan when Live games flips between card and finals.
 void GamedayComponent::idle_changed_(bool live_switch) {
   if (live_switch && this->live_mode_() && (this->live_fallback_ || this->recap_on_)) {
@@ -2594,14 +2641,36 @@ bool GamedayComponent::idle_update_() {
   // The idle display waits for a splash, a win's too
   in.busy = this->idle_busy_() || ::espn::splash_up(millis(), this->splash_ms_, this->splash_stay_ms_);
   in.area2_busy = this->a2_busy_();
+  in.night_dark = this->idle_prefs_.night_dark != 0;
+  in.soon = ::espn::idle_shows_app(in.show) && this->idle_soon_();
   ::espn::IdleState s = ::espn::idle_state(in);
+  // Weather or flights in place of the board.
+  ::espn::Display pick = ::espn::Display::GAMEDAY;
+  ::espn::AppSlots &slots = ::espn::app_slots();
+  if (s.view == ::espn::IdleView::APP) {
+    int32_t lat = 0, lon = 0;
+    const bool home = ::espn::app_home(slots, lat, lon);
+    const int64_t now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+    const ::espn::App *fa = slots.get(::espn::Display::FLIGHTS);
+    const bool empty = fa != nullptr && fa->idle_skip(now);
+    const uint32_t turn = (uint32_t) (now / (60 * ::espn::idle_turn_minutes(this->idle_prefs_.turn)));
+    pick = ::espn::idle_app_pick(in.show, slots.mask(), home, empty, turn);
+    if (pick == ::espn::Display::GAMEDAY)
+      s.view = ::espn::IdleView::CLOCK;
+  }
+  const bool pick_changed = pick != this->idle_app_;
+  this->idle_app_ = pick;
+  ::espn::app_env().idle_sky = s.view == ::espn::IdleView::APP && in.show != (uint8_t) ::espn::IdleShow::WEATHER;
   // Another display on the main area: its own busy decides.
   const ::espn::Display shown = this->main_display_();
   const bool app_busy = this->app_busy_(shown);
   const ::espn::MainView mv = ::espn::main_view(shown, this->demo_playing_(), s.night, app_busy);
   if (mv != ::espn::MainView::GAMEDAY)
     s.dim = ::espn::app_main_dim(in.show, in.clock_valid, in.connected, this->app_lit_(shown), in.area2_busy);
-  const bool main_changed = mv != this->main_view_;
+  // A busy display stays lit at night.
+  if (mv == ::espn::MainView::APP && s.night)
+    s.dark = false;
+  const bool main_changed = mv != this->main_view_ || pick_changed;
   this->main_view_ = mv;
   // Deferred: emit_ may be deep in fav_choose_.
   if (this->relayout_due_())
@@ -2610,7 +2679,8 @@ bool GamedayComponent::idle_update_() {
   // The owner's change lasts until the night hours end.
   const bool was_override = this->night_.on;
   this->night_.update(in.clock_valid, s.night);
-  const bool light = s.dim != this->idle_.dim || s.night != this->idle_.night || was_override != this->night_.on;
+  const bool light = s.dim != this->idle_.dim || s.night != this->idle_.night || s.dark != this->idle_.dark ||
+                     was_override != this->night_.on;
   // At night the clock needs the team's card back.
   const bool live_switch = s.night != this->idle_.night && this->live_mode_() && this->current_team_() != nullptr &&
                            this->idle_prefs_.idle == (uint8_t) ::espn::IdleShow::SCORES;
@@ -2645,7 +2715,10 @@ bool GamedayComponent::idle_update_() {
                                    : mv == ::espn::MainView::APP ? ::espn::display_name(shown)
                                                                  : "Game Day");
   if (light) {
-    ESP_LOGI(TAG, "Brightness: %s", s.dim ? "idle dim" : s.night && !this->night_.on ? "night hours" : "the owner's");
+    ESP_LOGI(TAG, "Brightness: %s", s.dark && !this->night_.on ? "dark at night"
+                                     : s.dim                       ? "idle dim"
+                                     : s.night && !this->night_.on ? "night hours"
+                                                                   : "the owner's");
     // Deferred: emit_ may be deep in fav_choose_.
     this->defer("idle_dim", [this]() { this->fire_action_("dim"); });
   }
@@ -6777,6 +6850,9 @@ void GamedayComponent::idle_fields_(UpdateFields &f) {
   }
   if (v == ::espn::IdleView::LOGO && !this->logo_fields_(out))
     v = ::espn::IdleView::CLOCK;
+  // The display draws; the page gets the clock.
+  if (v == ::espn::IdleView::APP)
+    v = ::espn::IdleView::CLOCK;
   if (v == ::espn::IdleView::CLOCK) {
     out.game_state = "NOT_FOUND";
     this->clock_fields_(out, true);
@@ -7648,9 +7724,14 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["nightstart"] = ::espn::clock_hhmm(this->idle_prefs_.night_start);
   doc["nightend"] = ::espn::clock_hhmm(this->idle_prefs_.night_end);
   doc["nightbri"] = this->idle_prefs_.night_bri;
-  doc["idle_view"] = ::espn::idle_view_key(this->idle_view_);
+  doc["nightdark"] = this->idle_prefs_.night_dark != 0;
+  doc["idleturn"] = ::espn::idle_turn_minutes(this->idle_prefs_.turn);
+  doc["idlesoon"] = ::espn::idle_soon_minutes(this->idle_prefs_.soon);
+  doc["idle_view"] = this->idle_view_ == ::espn::IdleView::APP && this->idle_app_ != ::espn::Display::GAMEDAY
+                         ? ::espn::display_key(this->idle_app_)
+                         : ::espn::idle_view_key(this->idle_view_);
   doc["night_now"] = this->idle_.night;
-  doc["dark"] = this->idle_.dim && this->idle_prefs_.dim == 0;
+  doc["dark"] = (this->idle_.dim && this->idle_prefs_.dim == 0) || (this->idle_.dark && !this->night_.on);
   // "" for no second area, or nothing shown now.
   doc["split"] = this->split_prefs_.show;
   doc["split_at"] = this->panels_ != nullptr
@@ -7668,7 +7749,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["full_now"] = this->full_on_;
   // The main area's display and those this firmware has.
   const ::espn::AppSlots &slots = ::espn::app_slots();
-  doc["display"] = (int) this->main_display_();
+  doc["display"] = (int) this->saved_display_();
   doc["display_now"] = this->main_view_ == ::espn::MainView::CLOCK ? "clock"
                        : this->main_view_ == ::espn::MainView::APP ? ::espn::display_key(this->main_display_())
                                                                    : "gameday";
@@ -8420,6 +8501,15 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
         break;
       case ::espn::SetKind::NIGHT_BRI:
         this->set_night_bri(op.value);
+        break;
+      case ::espn::SetKind::NIGHT_DARK:
+        this->set_night_dark(op.on);
+        break;
+      case ::espn::SetKind::IDLE_TURN:
+        this->set_idle_turn(op.value);
+        break;
+      case ::espn::SetKind::IDLE_SOON:
+        this->set_idle_soon(op.value);
         break;
       case ::espn::SetKind::BET:
         this->set_bet_(op.slot, op.bet);

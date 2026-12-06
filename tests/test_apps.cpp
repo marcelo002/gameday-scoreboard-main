@@ -44,6 +44,29 @@ void test_displays() {
   // Saved bytes: a display the firmware lacks shows Game Day.
   ACHECK(display_has(kGameDayOnly, 0) && !display_has(kGameDayOnly, 1) && !display_has(0xFF, 5));
   ACHECK(!display_has(0xFF, -1));
+  {
+    // The idle display's pick: weather, flights or in turn.
+    const uint8_t both = (uint8_t) (kGameDayOnly | (1u << (int) Display::FLIGHTS) | (1u << (int) Display::WEATHER));
+    const uint8_t w = (uint8_t) IdleShow::WEATHER, f = (uint8_t) IdleShow::FLIGHTS, r = (uint8_t) IdleShow::ROTATE;
+    ACHECK(idle_app_pick(w, both, true, false, 0) == Display::WEATHER);
+    ACHECK(idle_app_pick(f, both, true, false, 0) == Display::FLIGHTS);
+    ACHECK(idle_app_pick(f, both, true, true, 0) == Display::WEATHER);  // empty sky
+    ACHECK(idle_app_pick(r, both, true, false, 0) == Display::WEATHER);
+    ACHECK(idle_app_pick(r, both, true, false, 1) == Display::FLIGHTS);
+    ACHECK(idle_app_pick(r, both, true, true, 1) == Display::WEATHER);
+    ACHECK(idle_app_pick(r, both, true, false, 2) == Display::WEATHER);
+    // No home: nothing to show.
+    ACHECK(idle_app_pick(r, both, false, false, 1) == Display::GAMEDAY);
+    // Not an app choice.
+    ACHECK(idle_app_pick((uint8_t) IdleShow::CLOCK, both, true, false, 0) == Display::GAMEDAY);
+    // A build without one display uses the other.
+    const uint8_t fly = (uint8_t) (kGameDayOnly | (1u << (int) Display::FLIGHTS));
+    const uint8_t wx = (uint8_t) (kGameDayOnly | (1u << (int) Display::WEATHER));
+    ACHECK(idle_app_pick(w, fly, true, false, 0) == Display::FLIGHTS);
+    ACHECK(idle_app_pick(f, fly, true, true, 0) == Display::FLIGHTS);  // no weather to fall to
+    ACHECK(idle_app_pick(f, wx, true, false, 1) == Display::WEATHER);
+    ACHECK(idle_app_pick(r, kGameDayOnly, true, false, 0) == Display::GAMEDAY);
+  }
   ACHECK(display_effective(0, kGameDayOnly) == Display::GAMEDAY);
   ACHECK(display_effective(2, kGameDayOnly) == Display::GAMEDAY);
   ACHECK(display_effective(2, 0b101) == Display::MARKETS);

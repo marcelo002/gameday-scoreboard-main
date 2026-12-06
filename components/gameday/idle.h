@@ -12,8 +12,52 @@
 namespace espn {
 
 // Saved as a byte; 0 is the pre-choice behavior.
-enum class IdleShow : uint8_t { NEXT = 0, CLOCK = 1, SCORES = 2, TODAY = 3, OFF = 4, LOGO = 5 };
-constexpr int kIdleCount = 6;
+enum class IdleShow : uint8_t {
+  NEXT = 0,
+  CLOCK = 1,
+  SCORES = 2,
+  TODAY = 3,
+  OFF = 4,
+  LOGO = 5,
+  WEATHER = 6,
+  FLIGHTS = 7,
+  ROTATE = 8  // Weather and flights in turn
+};
+constexpr int kIdleCount = 9;
+
+// Weather, Flight Tracker, or both in turn.
+inline bool idle_shows_app(uint8_t show) {
+  return show == (uint8_t) IdleShow::WEATHER || show == (uint8_t) IdleShow::FLIGHTS ||
+         show == (uint8_t) IdleShow::ROTATE;
+}
+
+// Minutes per page in turn; saved 0 is the default.
+constexpr int kIdleTurnDefault = 2;
+constexpr int kIdleTurnMax = 60;
+inline int idle_turn_minutes(uint8_t saved) {
+  return saved == 0 ? kIdleTurnDefault : saved > kIdleTurnMax ? kIdleTurnMax : saved;
+}
+
+// Next game back before kickoff; saved 0 default, 255 never.
+constexpr int kIdleSoonDefault = 60;
+constexpr int kIdleSoonMax = 240;
+constexpr uint8_t kIdleSoonNever = 255;
+inline int idle_soon_minutes(uint8_t saved) {
+  if (saved == kIdleSoonNever)
+    return 0;
+  return saved == 0 ? kIdleSoonDefault : saved > kIdleSoonMax ? kIdleSoonMax : saved;
+}
+// A minute count to its saved byte.
+inline uint8_t idle_soon_byte(int minutes) {
+  if (minutes <= 0)
+    return kIdleSoonNever;
+  return (uint8_t) (minutes > kIdleSoonMax ? kIdleSoonMax : minutes);
+}
+
+// A kickoff within the lead time; 0 minutes never.
+inline bool idle_soon(int64_t kickoff, int64_t now, int minutes) {
+  return minutes > 0 && kickoff > 0 && now > 0 && kickoff - now <= (int64_t) minutes * 60;
+}
 
 constexpr int kDayMinutes = 24 * 60;
 // Defaults; night hours stay off until the owner enables.
@@ -23,13 +67,16 @@ constexpr int kNightEndDefault = 7 * 60;
 constexpr int kNightBrightnessDefault = 20;
 
 // Views map to offseason.h (CLOCK) and recap.h (SCORES).
-enum class IdleView : uint8_t { BOARD = 0, CLOCK, SCORES, TODAY, LOGO };
+enum class IdleView : uint8_t { BOARD = 0, CLOCK, SCORES, TODAY, LOGO, APP };
 
 struct IdleState {
   IdleView view{IdleView::BOARD};
   bool dim{false};    // Off or dim: dim level caps brightness
   bool night{false};  // inside the night hours
-  bool operator==(const IdleState &o) const { return view == o.view && dim == o.dim && night == o.night; }
+  bool dark{false};   // Dark at night: brightness 0
+  bool operator==(const IdleState &o) const {
+    return view == o.view && dim == o.dim && night == o.night && dark == o.dark;
+  }
   bool operator!=(const IdleState &o) const { return !(*this == o); }
 };
 
@@ -48,6 +95,10 @@ struct IdleInputs {
   bool connected{false};
   // Second area busy: Off or dim lets the panel light.
   bool area2_busy{false};
+  // Night hours turn the panel off.
+  bool night_dark{false};
+  // A followed game starts within the lead time.
+  bool soon{false};
 };
 
 inline bool in_night(int minute, int start, int end) {
@@ -58,10 +109,15 @@ inline bool in_night(int minute, int start, int end) {
   return minute >= start || minute < end;
 }
 
-inline IdleState idle_choice(uint8_t show, bool night) {
+inline IdleState idle_choice(uint8_t show, bool night, bool soon = false) {
   IdleState s;
   s.night = night;
   switch ((IdleShow) show) {
+    case IdleShow::WEATHER:
+    case IdleShow::FLIGHTS:
+    case IdleShow::ROTATE:
+      s.view = night ? IdleView::CLOCK : soon ? IdleView::BOARD : IdleView::APP;
+      break;
     case IdleShow::CLOCK:
       s.view = IdleView::CLOCK;
       break;
@@ -93,9 +149,13 @@ inline IdleState idle_state(const IdleInputs &in) {
   s.night = in.night_on && in_night(in.minute, in.night_start, in.night_end);
   if (in.busy)
     return s;
-  s = idle_choice(in.show, s.night);
+  s = idle_choice(in.show, s.night, in.soon);
+  if (in.night_dark && s.night) {
+    s.view = IdleView::CLOCK;
+    s.dark = true;
+  }
   if (!in.connected || in.area2_busy)
-    s.dim = false;
+    s.dim = s.dark = false;
   if (!in.board_ready)
     s.view = IdleView::BOARD;
   return s;
@@ -103,6 +163,8 @@ inline IdleState idle_state(const IdleInputs &in) {
 
 // Before the heat and power guard; 0 is dark.
 inline uint8_t idle_brightness(uint8_t want, const IdleState &s, uint8_t night_bri, uint8_t dim, bool override) {
+  if (s.dark && !override)
+    return 0;
   uint8_t b = s.night && !override && night_bri > 0 ? night_bri : want;
   if (s.dim && dim < b)
     b = dim;
@@ -111,10 +173,10 @@ inline uint8_t idle_brightness(uint8_t want, const IdleState &s, uint8_t night_b
 
 // Remote buttons skip saving steps that wouldn't show.
 inline bool idle_caps(uint8_t want, const IdleState &s, uint8_t night_bri, uint8_t dim, bool override) {
-  if (!s.dim)
+  if (!s.dim && !s.dark)
     return false;
   IdleState lit = s;
-  lit.dim = false;
+  lit.dim = lit.dark = false;
   return idle_brightness(want, s, night_bri, dim, override) < idle_brightness(want, lit, night_bri, dim, override);
 }
 
@@ -326,6 +388,8 @@ inline const char *idle_view_key(IdleView v) {
       return "today";
     case IdleView::LOGO:
       return "logo";
+    case IdleView::APP:
+      return "app";
     default:
       return "";
   }

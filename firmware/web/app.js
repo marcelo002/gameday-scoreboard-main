@@ -185,7 +185,11 @@
             <div class="ctl"><label for="idle">Idle display<small id="idleHint"></small></label><select id="idle">
               <option value="0">Next game</option><option value="1">Clock</option><option value="2">Scores</option>
               <option value="3">My team today</option><option value="4">Off or dim</option><option value="5">Team logo</option>
+              <option value="6">Weather</option><option value="7">Flight Tracker</option><option value="8">Weather and flights</option>
             </select></div>
+            <div class="ctl" id="idleTurnRow" hidden><label for="idleturn">Each for</label><select id="idleturn" aria-label="Each for"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>
+            <div class="ctl" id="idleSoonRow" hidden><label for="idlesoon">Next game back<small>The board returns this long before a game you follow starts.</small></label><select id="idlesoon" aria-label="Next game back"><option value="0">At the start</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option></select></div>
+            <p class="hint" id="idleHome" hidden>Set a home on the Flight Tracker card first. Until then the panel shows the clock.</p>
             <div class="ctl" id="idleDimRow" hidden><label for="idledim">Dim to<small>0 turns the screen off. Power stays on.</small></label><input type="range" id="idledim" min="0" max="255" step="1"><span class="val" id="idledimVal" aria-hidden="true"></span></div>
             <p class="hint" id="idleNow" role="status"></p>
           </div>
@@ -253,6 +257,7 @@
             <div class="ctl"><label for="nightstart">From</label><input type="time" id="nightstart" step="60"></div>
             <div class="ctl"><label for="nightend">To</label><input type="time" id="nightend" step="60"></div>
             <div class="ctl"><label for="nightbri">Night brightness<small>A Brightness change during the night hours lasts until they end.</small></label><input type="range" id="nightbri" min="1" max="255" step="1"><span class="val" id="nightbriVal" aria-hidden="true"></span></div>
+            <div class="ctl" id="nightDarkRow" hidden><label>Dark at night<small>Turns the screen off in the night hours, unless a game you follow is on. Power stays on.</small></label><button class="sw" data-set="nightdark" aria-label="Dark at night"></button></div>
           </div>
         </div>
       </details>
@@ -581,6 +586,7 @@
     follow: (v) => v === "1",
     alerts: Number, alertfav: (v) => v === "1", anim: (v) => v === "1",
     idle: Number, idledim: Number, nightbri: Number, night: (v) => v === "1",
+    nightdark: (v) => v === "1", idleturn: Number, idlesoon: Number,
     nightstart: String, nightend: String,
     watch: (v) => v === "1", watchstay: Number, watchmine: (v) => v === "1",
     split: Number, splitteam: (v) => (v && v !== "none" ? ref(v) : {}), display: Number, full: (v) => v === "1",
@@ -1092,9 +1098,16 @@
     "On game day the matchup with a countdown to the start, then the final until midnight. Other days, the clock.",
     "The panel goes dark, or as dim as you set below, without turning it off.",
     "Your team's logo, big, in its colors, with its name and its next game or last result. In Favorite teams, the one playing next.",
+    "The weather at home: now, the next hours and days, the radar and any alerts.",
+    "The planes flying near home. With none nearby, the weather.",
+    "The weather and the planes near home in turn, skipping the planes when none are nearby.",
   ];
   const idleSelect = $("#idle");
   idleSelect.onchange = () => setGD({ idle: idleSelect.value });
+  const idleTurn = $("#idleturn");
+  idleTurn.onchange = () => setGD({ idleturn: idleTurn.value });
+  const idleSoon = $("#idlesoon");
+  idleSoon.onchange = () => setGD({ idlesoon: idleSoon.value });
   const idleDim = $("#idledim");
   idleDim.oninput = () => ($("#idledimVal").textContent = idleDim.value);
   idleDim.onchange = () => setGD({ idledim: idleDim.value });
@@ -1114,6 +1127,22 @@
     if (document.activeElement !== idleSelect) idleSelect.value = String(show);
     $("#idleHint").textContent = IDLE_HINTS[show] || "";
     $("#idleDimRow").hidden = show !== 4;
+    // Firmware without the choices leaves these out.
+    const app = show >= 6 && show <= 8;
+    $("#idleTurnRow").hidden = show !== 8 || S.idleturn === undefined;
+    $("#idleSoonRow").hidden = !app || S.idlesoon === undefined;
+    $("#idleHome").hidden = !app || !S.flights || !!S.flights.home;
+    $("#nightDarkRow").hidden = S.nightdark === undefined;
+    if (document.activeElement !== idleTurn && S.idleturn !== undefined) {
+      const t = String(S.idleturn);
+      if (![...idleTurn.options].some((o) => o.value === t)) idleTurn.add(new Option(t + " minutes", t));
+      idleTurn.value = t;
+    }
+    if (document.activeElement !== idleSoon && S.idlesoon !== undefined) {
+      const t = String(S.idlesoon);
+      if (![...idleSoon.options].some((o) => o.value === t)) idleSoon.add(new Option(t + " minutes before", t));
+      idleSoon.value = t;
+    }
     if (document.activeElement !== idleDim) {
       idleDim.value = S.idledim || 0;
       $("#idledimVal").textContent = String(S.idledim || 0);
@@ -1125,11 +1154,13 @@
       nightBri.value = S.nightbri || 1;
       $("#nightbriVal").textContent = String(S.nightbri || 1);
     }
-    const now = { clock: "the clock", scores: "recent scores", today: "today's game", logo: "your team's logo" }[S.idle_view];
+    const now = { clock: "the clock", scores: "recent scores", today: "today's game", logo: "your team's logo",
+      weather: "the weather", flights: "the planes nearby" }[S.idle_view];
     const main = ((S.displays || []).find((d) => d.id === Number(S.display || 0)) || {}).key;
     const wakes = { f1: "an F1 session is on", markets: "a market you listed opens", flights: "a plane comes near",
       weather: "the National Weather Service has a warning or a watch out for home" }[main];
-    $("#idleNow").textContent = S.dark ? "The panel is dark until " + (wakes || "a game you follow starts") + "."
+    $("#idleNow").textContent = S.dark && S.nightdark && S.night_now ? "The panel is dark for the night hours until a game you follow starts."
+      : S.dark ? "The panel is dark until " + (wakes || "a game you follow starts") + "."
       : now ? "Showing " + now + (S.night_now ? ", in the night hours," : "") + " until a game you follow starts."
         : S.night_now ? "In the night hours." : "";
   };

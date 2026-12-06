@@ -43,6 +43,10 @@ Turn on **Night hours** in the Panel card on the device page, and set **From** a
 - A big play in another game still shows for its stay, at the night brightness, unless **Switch to big plays in other games** is off. See [Big plays in other games](/using/modes/#big-plays-in-other-games).
 - On two rows of two, or three or four panels in a row, the [second area](/using/panel-sizes/#the-second-area) shows the clock in place of today's scores and the rotation of live games. A second team's game that's on, and a big play there, still show.
 
+:::note[Coming in the next release]
+**Dark at night**, under the night brightness, turns the screen off for the night hours instead of dimming it. A game you follow still lights the panel while it's on and until its final has had its time, and a big play in another game still shows for its stay. A brightness change during the hours lights the panel until they end, as it holds the night brightness. **Panel on** stays on, so Home Assistant sees no change. While the panel isn't on Wi-Fi, it stays lit.
+:::
+
 If you change the brightness during the night hours, on the device page, in Home Assistant or with the remote's brightness buttons or **NIGHT**, your change holds until the hours end, and the next night starts at the night brightness again. The night hours never change your Brightness setting itself, and **Off or dim** stays darker than the night brightness when its level is lower. The panel needs the time of day for them, so after a power cut they start once its clock is set. A restart keeps the clock, so a restart in the night hours, like an automatic update's, comes back at the night brightness, or dark with **Off or dim**. Picking a new team or mode at night doesn't end your brightness change either.
 
 ## Showing: the scoreboard, the clock or another display

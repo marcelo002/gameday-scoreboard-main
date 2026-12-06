@@ -423,6 +423,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_night_start(int minute);
   void set_night_end(int minute);
   void set_night_bri(int level);
+  void set_night_dark(bool on);
+  void set_idle_turn(int minutes);
+  void set_idle_soon(int minutes);
   // The idle or night cap is darker than want.
   bool idle_dimmed(uint8_t want) const {
     return ::espn::idle_caps(want, this->idle_, this->idle_prefs_.night_bri, this->idle_prefs_.dim, this->night_.on);
@@ -631,7 +634,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t night_bri;     // night brightness, 1-255
     uint16_t night_start;  // minutes after local midnight
     uint16_t night_end;
-    uint8_t spare[4];
+    uint8_t night_dark;  // night hours turn the panel off
+    uint8_t turn;        // minutes per page in turn, 0 default
+    uint8_t soon;        // minutes before a game, 0 default
+    uint8_t spare;
   } __attribute__((packed));
   static_assert(sizeof(IdlePrefs) == 12, "IdlePrefs is saved as it is: a new size resets every setting in it");
   void save_idle_prefs_() { this->idle_pref_.save(&this->idle_prefs_); }
@@ -1479,9 +1485,19 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool a2_take_splash_{false};
 
   // ---- Other displays (apps.h) ----
-  ::espn::Display main_display_() const {
+  // The owner's pick for the main area.
+  ::espn::Display saved_display_() const {
     return ::espn::display_effective(this->split_prefs_.display, ::espn::app_slots().mask());
   }
+  // Game Day yields to the idle display's pick.
+  ::espn::Display main_display_() const {
+    const ::espn::Display d = this->saved_display_();
+    return d == ::espn::Display::GAMEDAY ? this->idle_app_ : d;
+  }
+  // The idle display's Weather or Flight Tracker.
+  ::espn::Display idle_app_{::espn::Display::GAMEDAY};
+  // A followed game starts within the lead time.
+  bool idle_soon_() const;
   bool app_busy_(::espn::Display d) const;
   bool app_lit_(::espn::Display d) const;
   bool app_on_screen_(::espn::Display d) const;

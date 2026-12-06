@@ -9018,6 +9018,82 @@ static void test_idle_night_window() {
   CHECK(!in_night(0, 23 * 60 + 59, 0));
 }
 
+// Weather and flights stand in for the idle board.
+static void test_idle_apps() {
+  IdleInputs in;
+  in.clock_valid = true;
+  in.board_ready = true;
+  in.connected = true;
+  in.minute = 14 * 60;
+  in.night_on = true;
+  in.night_start = 22 * 60;
+  in.night_end = 7 * 60;
+  for (IdleShow show : {IdleShow::WEATHER, IdleShow::FLIGHTS, IdleShow::ROTATE}) {
+    in.show = (uint8_t) show;
+    CHECK(idle_shows_app(in.show));
+    in.busy = false;
+    in.soon = false;
+    in.minute = 14 * 60;
+    IdleState s = idle_state(in);
+    CHECK(s.view == IdleView::APP && !s.dim && !s.dark);
+    // A game about to start: its card instead.
+    in.soon = true;
+    CHECK(idle_state(in).view == IdleView::BOARD);
+    in.soon = false;
+    // A followed game takes the board.
+    in.busy = true;
+    CHECK(idle_state(in).view == IdleView::BOARD);
+    in.busy = false;
+    // Night hours: the clock.
+    in.minute = 23 * 60;
+    s = idle_state(in);
+    CHECK(s.view == IdleView::CLOCK && s.night && !s.dark);
+  }
+  CHECK(!idle_shows_app((uint8_t) IdleShow::LOGO));
+  CHECK_EQ(std::string(idle_view_key(IdleView::APP)), std::string("app"));
+  // Dark at night: off, unless a game is on.
+  in.show = (uint8_t) IdleShow::ROTATE;
+  in.night_dark = true;
+  in.minute = 23 * 60;
+  IdleState s = idle_state(in);
+  CHECK(s.dark && s.night && s.view == IdleView::CLOCK);
+  CHECK_EQ(idle_brightness(200, s, 20, 0, false), 0);
+  CHECK_EQ(idle_brightness(200, s, 20, 0, true), 200);  // the owner's change wins
+  CHECK(idle_caps(200, s, 20, 0, false));
+  in.busy = true;
+  s = idle_state(in);
+  CHECK(!s.dark && s.view == IdleView::BOARD);
+  CHECK_EQ(idle_brightness(200, s, 20, 0, false), 20);
+  in.busy = false;
+  // Any idle choice goes dark.
+  in.show = (uint8_t) IdleShow::NEXT;
+  CHECK(idle_state(in).dark);
+  // Setup screens and a busy second area stay lit.
+  in.connected = false;
+  CHECK(!idle_state(in).dark);
+  in.connected = true;
+  in.area2_busy = true;
+  CHECK(!idle_state(in).dark);
+  in.area2_busy = false;
+  // Daytime is never dark.
+  in.minute = 9 * 60;
+  CHECK(!idle_state(in).dark);
+  // Minutes per page and the lead time.
+  CHECK_EQ(idle_turn_minutes(0), kIdleTurnDefault);
+  CHECK_EQ(idle_turn_minutes(5), 5);
+  CHECK_EQ(idle_turn_minutes(200), kIdleTurnMax);
+  CHECK_EQ(idle_soon_minutes(0), kIdleSoonDefault);
+  CHECK_EQ(idle_soon_minutes(kIdleSoonNever), 0);
+  CHECK_EQ(idle_soon_minutes(idle_soon_byte(30)), 30);
+  CHECK_EQ(idle_soon_minutes(idle_soon_byte(0)), 0);
+  CHECK_EQ(idle_soon_minutes(idle_soon_byte(999)), kIdleSoonMax);
+  CHECK(idle_soon(10000 + 3600, 10000, 60));
+  CHECK(!idle_soon(10000 + 3601, 10000, 60));
+  CHECK(idle_soon(10000 - 60, 10000, 60));  // ESPN late to start it
+  CHECK(!idle_soon(10000 + 60, 10000, 0));
+  CHECK(!idle_soon(0, 10000, 60));
+}
+
 // Followed game shows the board; otherwise the owner's choice.
 static void test_idle_state() {
   IdleInputs in;
@@ -9805,6 +9881,7 @@ int main() {
   test_wifi_causes();
   test_idle_night_window();
   test_idle_state();
+  test_idle_apps();
   test_idle_brightness();
   test_idle_countdown();
   test_idle_hhmm();
