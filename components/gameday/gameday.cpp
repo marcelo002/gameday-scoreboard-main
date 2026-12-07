@@ -933,7 +933,10 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
       continue;
     bool missing = !e.sched.valid || e.stale;
     uint32_t age = now - e.fetched_ms;
-    if ((missing && (e.fetched_ms == 0 || age >= RETRY_INTERVAL)) || (!missing && age >= SCHEDULE_INTERVAL)) {
+    // The summary came on: its first results read
+    const bool last = this->summary_wanted_() && e.last_ms == 0 && ::espn::from_espn(e.team->league) &&
+                      ::espn::league_info(e.team->league) != nullptr && ::espn::league_info(e.team->league)->season_list;
+    if ((missing && (e.fetched_ms == 0 || age >= RETRY_INTERVAL)) || (!missing && age >= SCHEDULE_INTERVAL) || last) {
       refresh = (int) i;
       break;
     }
@@ -999,6 +1002,13 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   }
   if (refresh >= 0)
     e.fetched_ms = now == 0 ? 1 : now;
+  // The teams summary's last result, ESPN's season list only
+  const ::espn::LeagueInfo *li = ::espn::league_info(e.team->league);
+  if (refresh >= 0 && this->summary_wanted_() && li != nullptr && li->season_list &&
+      ::espn::from_espn(e.team->league) && (e.last_ms == 0 || now - e.last_ms >= SCHEDULE_INTERVAL)) {
+    j.need_last = true;
+    e.last_ms = now | 1;
+  }
   this->start_worker_();
 }
 
@@ -1065,6 +1075,8 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     e.sched = j.schedule;
     ::espn::adopt_league(e.sched, e.team->league);
     e.stale = false;
+    if (j.last_ok && j.last.valid && (!e.last.valid || j.last.epoch >= e.last.epoch))
+      e.last = j.last;
     if (j.today_final != nullptr)
       this->note_final_(*j.today_final);  // My team today, after the look-ahead moved on
     if (!j.comps.empty()) {
@@ -1116,6 +1128,9 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     e.final_epoch = 0;
   if (e.game.state == GameState::POST && old.valid && old.event_id == e.game.event_id && old.state != GameState::POST)
     e.final_epoch = tnow;
+  ::espn::LastResult seen;
+  if (::espn::last_of(e.game, seen) && (!e.last.valid || seen.epoch >= e.last.epoch))
+    e.last = seen;
   this->note_final_(e.game);
   this->mark_good_poll_();
   this->bets_tick_();  // a bet on this favorite's game
@@ -1681,6 +1696,9 @@ void GamedayComponent::loop() {
     for (int i = 1; i < ::espn::kDisplayCount; i++)
       if ((wait >> i) & 1)
         this->app_redraw_((::espn::Display) i, true);
+    // The teams summary's logo
+    if ((wait & 1) && this->idle_view_ == ::espn::IdleView::TEAMS)
+      this->emit_({});
   }
   if (this->logo_held_ && this->logo_hold_done_())
     this->draw_(this->last_fields_);
@@ -1762,6 +1780,9 @@ void GamedayComponent::loop() {
         deadline = WORKER_DEADLINE / 2 * (2 + LOOKAHEAD_DAYS + (this->job_.today_since > 0 ? 1 : 0));
       else if ((this->job_.need_schedule || this->job_.comp > 0) && team != nullptr)
         deadline = WORKER_DEADLINE / 2 * 3;
+      // The summary's results read
+      if (this->job_.need_last)
+        deadline += WORKER_DEADLINE;
       // A leaderboard: the header, and at most two calendar reads after it.
       if (this->job_.need_board)
         deadline = WORKER_DEADLINE / 2 * 3;
@@ -2425,6 +2446,15 @@ void GamedayComponent::set_idle_turn(int minutes) {
   this->idle_changed_(false);
 }
 
+void GamedayComponent::set_idle_team(int seconds) {
+  const uint8_t b = (uint8_t) ::espn::team_page_seconds((uint8_t) std::max(0, std::min(seconds, 255)));
+  if (b == ::espn::team_page_seconds(this->idle_prefs_.team_s))
+    return;
+  this->idle_prefs_.team_s = b;
+  this->save_idle_prefs_();
+  this->idle_changed_(false);
+}
+
 void GamedayComponent::set_idle_soon(int minutes) {
   const uint8_t b = ::espn::idle_soon_byte(minutes);
   if (::espn::idle_soon_minutes(b) == ::espn::idle_soon_minutes(this->idle_prefs_.soon))
@@ -2621,6 +2651,114 @@ bool GamedayComponent::logo_fields_(UpdateFields &f) {
   return true;
 }
 
+// ---- The teams summary (team_summary.h) ------------------------------------
+
+// A favorite's logo by "league:id".
+static size_t summary_logo_url(const char *key, uint8_t /*kind*/, uint8_t k, char *out, size_t n) {
+  unsigned league = 0, id = 0;
+  if (k != 0 || sscanf(key, "%u:%u", &league, &id) != 2)
+    return 0;
+  for (size_t t = 0; t < ::espn::kTeamCount; t++) {
+    const ::espn::Team &team = ::espn::kTeams[t];
+    if ((unsigned) team.league != league || team.espn_id != id)
+      continue;
+    const std::string url = ::espn::team_logo_url(team.league, team.espn_id, team.abbr);
+    if (url.empty() || url.size() >= n)
+      return 0;
+    memcpy(out, url.data(), url.size());
+    out[url.size()] = 0;
+    return url.size();
+  }
+  return 0;
+}
+
+// The idle display may show the summary.
+bool GamedayComponent::summary_wanted_() const {
+  const uint8_t show = this->idle_prefs_.idle;
+  return this->favorites_mode_() &&
+         (show == (uint8_t) ::espn::IdleShow::ROTATE || show == (uint8_t) ::espn::IdleShow::TEAMS);
+}
+
+std::vector<int> GamedayComponent::summary_teams_(int64_t now) const {
+  std::vector<int> out;
+  if (!this->summary_wanted_() || now <= 0)
+    return out;
+  for (size_t i = 0; i < this->fav_.size(); i++) {
+    const FavEntry &e = this->fav_[i];
+    if (e.team == nullptr || ::espn::is_leaderboard(e.team->league))
+      continue;
+    const int64_t horizon = ::espn::season_horizon(::espn::league_sport(e.team->league));
+    bool due = ::espn::team_card_due(e.game.valid, e.game.state, e.game.kickoff_epoch, now, horizon);
+    // A final on the card: the team read's next game
+    if (!due && e.game.valid && e.game.state == GameState::POST && e.sched.valid && !e.sched.next_final &&
+        e.sched.event_id != e.game.event_id)
+      due = ::espn::team_card_due(true, GameState::PRE, e.sched.kickoff_epoch, now, horizon);
+    if (due)
+      out.push_back((int) i);
+  }
+  return out;
+}
+
+bool GamedayComponent::teams_fields_(UpdateFields &f) {
+  if (this->idle_team_ < 0 || this->idle_team_ >= (int) this->fav_.size() || !this->clock_set_())
+    return false;
+  const FavEntry &e = this->fav_[this->idle_team_];
+  const ::espn::Team *team = e.team;
+  const GameSnapshot &g = e.game;
+  ::espn::TeamCard c;
+  c.league = (uint8_t) team->league;
+  c.espn_id = team->espn_id;
+  c.abbr = panel_text(team->abbr);
+  const std::string &color = g.valid && !g.team_color.empty() ? g.team_color : e.sched.team_color;
+  c.color = ::espn::clock_color(true, ::espn::parse_color(color));
+  c.record = panel_text(!e.sched.team_record.empty() ? e.sched.team_record : g.team_record);
+  c.last = e.last;
+  c.last.opp_abbr = panel_text(c.last.opp_abbr);
+  if (g.valid && g.state != GameState::POST) {
+    c.live = g.state == GameState::IN;
+    c.kickoff = g.kickoff_epoch;
+    c.tbd = g.time_tbd;
+    c.next_opp = panel_text(g.opp_abbr);
+    c.next_home = g.team_home;
+    c.next_side = true;
+  } else {
+    c.kickoff = e.sched.kickoff_epoch;
+    c.tbd = e.sched.time_tbd;
+    c.next_opp = panel_text(e.sched.opp_abbr);
+  }
+  std::string when;
+  if (!c.live && c.kickoff > 0) {
+    const int64_t at = c.tbd ? ::espn::tbd_day_epoch(c.kickoff) : c.kickoff;
+    struct tm kick = ESPTime::from_epoch_local((time_t) at).to_c_tm();
+    struct tm now = this->time_->now().to_c_tm();
+    when = ::espn::summary_when(kick, now, c.tbd);
+  }
+  ::espn::AppFrame fr;
+  const int w = this->board_px_(), h = this->board_h_();
+  ::espn::team_summary_frame(c, this->idle_team_page_, this->idle_team_pages_, when, w, h, fr, summary_logo_url);
+  f.game_state = "APP";
+  this->frame_fields_(fr, nullptr, ::espn::Display::GAMEDAY, w, h, f, LogoCache::MAIN,
+                      (int64_t) this->time_->timestamp_now());
+  return f.board;
+}
+
+// The schedule's latest final, for the summary.
+bool GamedayComponent::fetch_last_(const ::espn::Team *team, ::espn::LastResult &out) {
+  const std::string url = ::espn::results_url(team->league, team->espn_id);
+  ESP_LOGD(TAG, "Fetching last result: %s", url.c_str());
+  auto container = this->open_(url);
+  if (container == nullptr)
+    return false;
+  ContainerReader reader(container, this->espn_bytes_);
+  const bool ok = ::espn::parse_last_result(reader, team->espn_id, out);
+  container->end();
+  ESP_LOGI(TAG, "Last result for %s: %s (%u bytes)", team->abbr,
+           out.valid ? (std::string(1, out.result) + " " + std::to_string(out.us) + "-" + std::to_string(out.them)).c_str()
+                     : "none",
+           (unsigned) reader.total());
+  return ok;
+}
+
 std::vector<League> GamedayComponent::side_leagues_() const {
   std::vector<uint8_t> fav_leagues;
   for (uint8_t i = 0; i < FAV_MAX; i++)
@@ -2650,23 +2788,39 @@ bool GamedayComponent::idle_update_() {
   in.night_dark = this->idle_prefs_.night_dark != 0;
   in.soon = ::espn::idle_shows_app(in.show) && this->idle_soon_();
   ::espn::IdleState s = ::espn::idle_state(in);
-  // Weather or flights in place of the board.
+  // Weather, flights or a team in place of the board.
   ::espn::Display pick = ::espn::Display::GAMEDAY;
   ::espn::AppSlots &slots = ::espn::app_slots();
+  int team = -1, page = 0, pages = 0;
   if (s.view == ::espn::IdleView::APP) {
     int32_t lat = 0, lon = 0;
     const bool home = ::espn::app_home(slots, lat, lon);
     const int64_t now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
     const ::espn::App *fa = slots.get(::espn::Display::FLIGHTS);
     const bool empty = fa != nullptr && fa->idle_skip(now);
-    const uint32_t turn = (uint32_t) (now / (60 * ::espn::idle_turn_minutes(this->idle_prefs_.turn)));
-    pick = ::espn::idle_app_pick(in.show, slots.mask(), home, empty, turn);
-    if (pick == ::espn::Display::GAMEDAY)
+    const std::vector<int> teams = this->summary_teams_(now);
+    const ::espn::IdlePick p =
+        ::espn::idle_pick(in.show, slots.mask(), home, empty, now, 60 * ::espn::idle_turn_minutes(this->idle_prefs_.turn),
+                          (int) teams.size(), ::espn::team_page_seconds(this->idle_prefs_.team_s));
+    pick = p.app;
+    if (p.team >= 0 && p.team < (int) teams.size()) {
+      team = teams[p.team];
+      page = p.team;
+      pages = (int) teams.size();
+      s.view = ::espn::IdleView::TEAMS;
+    } else if (pick == ::espn::Display::GAMEDAY) {
       s.view = ::espn::IdleView::CLOCK;
+    }
   }
   const bool pick_changed = pick != this->idle_app_;
+  const bool team_changed = team != this->idle_team_ || page != this->idle_team_page_ || pages != this->idle_team_pages_;
   this->idle_app_ = pick;
-  ::espn::app_env().idle_sky = s.view == ::espn::IdleView::APP && in.show != (uint8_t) ::espn::IdleShow::WEATHER;
+  this->idle_team_ = team;
+  this->idle_team_page_ = page;
+  this->idle_team_pages_ = pages;
+  ::espn::app_env().idle_sky = (s.view == ::espn::IdleView::APP || s.view == ::espn::IdleView::TEAMS) &&
+                               in.show != (uint8_t) ::espn::IdleShow::WEATHER &&
+                               in.show != (uint8_t) ::espn::IdleShow::TEAMS;
   // Another display on the main area: its own busy decides.
   const ::espn::Display shown = this->main_display_();
   const bool app_busy = this->app_busy_(shown);
@@ -2690,7 +2844,8 @@ bool GamedayComponent::idle_update_() {
   // At night the clock needs the team's card back.
   const bool live_switch = s.night != this->idle_.night && this->live_mode_() && this->current_team_() != nullptr &&
                            this->idle_prefs_.idle == (uint8_t) ::espn::IdleShow::SCORES;
-  const bool changed = v != this->idle_view_ || main_changed;
+  const bool view_changed = v != this->idle_view_;
+  const bool changed = view_changed || main_changed || (team_changed && v == ::espn::IdleView::TEAMS);
   this->idle_ = s;
   this->idle_view_ = v;
   // Pictures hold still while the panel is dimmed
@@ -2713,7 +2868,7 @@ bool GamedayComponent::idle_update_() {
     else
       this->recap_cards_.clear();
   }
-  if (changed && !main_changed)
+  if (view_changed && !main_changed)
     ESP_LOGI(TAG, "Idle display: showing %s%s", v == ::espn::IdleView::BOARD ? "the board" : ::espn::idle_view_key(v),
              s.night ? " (night hours)" : "");
   if (main_changed)
@@ -4339,6 +4494,8 @@ void GamedayComponent::run_job_() {
       j.schedule_ok = this->fetch_schedule_(j.team, s);
     if (!j.schedule_ok)
       return;
+    if (j.need_last && j.fits(true))
+      j.last_ok = this->fetch_last_(j.team, j.last);
     if (last_final.valid &&
         ::espn::want_today_final(j.today_since, true,
                                  ::espn::day_order(last_final.kickoff_epoch, last_final.time_tbd), j.today_have)) {
@@ -6297,6 +6454,11 @@ void GamedayComponent::app_fields_(::espn::Display d, int w, int h, UpdateFields
   const int64_t now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   if (a != nullptr)
     a->frame(w, h, now, fr);
+  this->frame_fields_(fr, a, d, w, h, f, pin, now);
+}
+
+void GamedayComponent::frame_fields_(::espn::AppFrame &fr, ::espn::App *a, ::espn::Display d, int w, int h,
+                                     UpdateFields &f, LogoCache::Surface pin, int64_t now) {
   ::espn::app_frame_trim(fr);
   f.team_timeouts = f.opponent_timeouts = -1;
   f.status_text = std::move(fr.ticker);
@@ -6856,6 +7018,15 @@ void GamedayComponent::idle_fields_(UpdateFields &f) {
   }
   if (v == ::espn::IdleView::LOGO && !this->logo_fields_(out))
     v = ::espn::IdleView::CLOCK;
+  if (v == ::espn::IdleView::TEAMS) {
+    if (this->teams_fields_(out)) {
+      out.ha_status_text = std::move(f.ha_status_text);
+      out.ha_last_play = std::move(f.ha_last_play);
+      f = std::move(out);
+      return;
+    }
+    v = ::espn::IdleView::CLOCK;
+  }
   // The display draws; the page gets the clock.
   if (v == ::espn::IdleView::APP)
     v = ::espn::IdleView::CLOCK;
@@ -7733,6 +7904,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["nightdark"] = this->idle_prefs_.night_dark != 0;
   doc["idleturn"] = ::espn::idle_turn_minutes(this->idle_prefs_.turn);
   doc["idlesoon"] = ::espn::idle_soon_minutes(this->idle_prefs_.soon);
+  doc["idleteam"] = ::espn::team_page_seconds(this->idle_prefs_.team_s);
   doc["idle_view"] = this->idle_view_ == ::espn::IdleView::APP && this->idle_app_ != ::espn::Display::GAMEDAY
                          ? ::espn::display_key(this->idle_app_)
                          : ::espn::idle_view_key(this->idle_view_);
@@ -8516,6 +8688,9 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
         break;
       case ::espn::SetKind::IDLE_SOON:
         this->set_idle_soon(op.value);
+        break;
+      case ::espn::SetKind::IDLE_TEAM:
+        this->set_idle_team(op.value);
         break;
       case ::espn::SetKind::BET:
         this->set_bet_(op.slot, op.bet);

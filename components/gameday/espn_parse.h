@@ -353,6 +353,17 @@ struct GameSnapshot {
   std::string game_name;  // "Rose Bowl", "Super Bowl LX"; empty for most games
 };
 
+// A team's latest finished game, for the teams summary.
+struct LastResult {
+  bool valid{false};
+  int64_t epoch{0};  // its kickoff
+  std::string event_id;
+  std::string opp_abbr;
+  bool home{false};
+  int us{0}, them{0};
+  char result{'D'};  // 'W', 'L' or 'D'
+};
+
 // One future game from the team's schedule endpoint, for the "Up next" list.
 struct Upcoming {
   std::string event_id;
@@ -517,6 +528,10 @@ bool parse_team_str(const std::string &json, Schedule &out);
 // Up to `max` games not yet started, in date order, from the schedule endpoint.
 bool parse_upcoming_str(const std::string &json, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out,
                         bool ranks = false);
+// The latest completed game in the schedule endpoint.
+bool parse_last_result_str(const std::string &json, uint32_t our_team_id, LastResult &out);
+// The schedule read that lists past results.
+std::string results_url(League league, uint32_t espn_id);
 bool parse_scoreboard_str(const std::string &json, const std::string &event_id, uint32_t our_team_id,
                           GameSnapshot &out);
 // The team's next game that is not over yet in a day's scoreboard

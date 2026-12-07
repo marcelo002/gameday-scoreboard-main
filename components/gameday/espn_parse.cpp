@@ -57,6 +57,8 @@ std::string schedule_url(League league, uint32_t espn_id) {
   return team_url(league, espn_id) + "/schedule";
 }
 
+std::string results_url(League league, uint32_t espn_id) { return team_url(league, espn_id) + "/schedule"; }
+
 using detail::civil_from_epoch;
 
 std::string team_day_url(League league, uint32_t group, int64_t day_epoch) {
@@ -311,6 +313,10 @@ bool parse_team_str(const std::string &json, Schedule &out) { return parse_team(
 bool parse_upcoming_str(const std::string &json, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out,
                         bool ranks) {
   return parse_upcoming(json, our_team_id, max, out, ranks);
+}
+
+bool parse_last_result_str(const std::string &json, uint32_t our_team_id, LastResult &out) {
+  return parse_last_result(json, our_team_id, out);
 }
 
 bool parse_scoreboard_str(const std::string &json, const std::string &event_id, uint32_t our_team_id,

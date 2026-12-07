@@ -115,6 +115,30 @@ inline void fill_upcoming_filter(JsonDocument &f, bool ranks = false) {
   comp["broadcasts"].add<JsonObject>()["media"]["shortName"] = true;
 }
 
+inline void fill_last_filter(JsonDocument &f) {
+  JsonObject ev = f["events"].add<JsonObject>();
+  ev["id"] = true;
+  ev["date"] = true;
+  JsonObject comp = ev["competitions"].add<JsonObject>();
+  comp["status"]["type"]["state"] = true;
+  comp["status"]["type"]["completed"] = true;
+  JsonObject c = comp["competitors"].add<JsonObject>();
+  c["homeAway"] = true;
+  c["winner"] = true;
+  c["team"]["id"] = true;
+  c["team"]["abbreviation"] = true;
+  c["score"] = true;
+}
+
+// A schedule score: an object, or plain text.
+inline int schedule_score(JsonVariantConst v) {
+  if (v.is<JsonObjectConst>())
+    return atoi(str_or_empty(v["displayValue"]).c_str());
+  if (v.is<const char *>())
+    return atoi(v.as<const char *>());
+  return v | 0;
+}
+
 // finals keeps what a finished game's card needs as well (the finals
 // rotation, recap.h), pending what a game later today's card needs; without
 // them the scan stays as lean as it was.
@@ -598,6 +622,53 @@ bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector
     u.tv = detail::str_or_empty(tv);
     if (!u.event_id.empty() && u.opp_id != 0)
       out.push_back(u);
+  }
+  return true;
+}
+
+// The latest completed game; soccer lists newest first.
+template<typename TInput> bool parse_last_result(TInput &input, uint32_t our_team_id, LastResult &out) {
+  JsonDocument filter(detail::json_allocator());
+  detail::fill_last_filter(filter);
+  JsonDocument doc(detail::json_allocator());
+  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
+                                              DeserializationOption::NestingLimit(40));
+  if (err)
+    return false;
+  out = LastResult{};
+  for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
+    JsonObjectConst comp = ev["competitions"][0];
+    if (detail::str_or_empty(comp["status"]["type"]["state"]) != "post" ||
+        !(comp["status"]["type"]["completed"] | false))
+      continue;
+    const int64_t at = parse_iso8601_z(detail::str_or_empty(ev["date"]));
+    if (at <= 0 || (out.valid && at <= out.epoch))
+      continue;
+    LastResult r;
+    bool ours = false, we_won = false, they_won = false;
+    for (JsonObjectConst c : comp["competitors"].as<JsonArrayConst>()) {
+      const uint32_t id = (uint32_t) atol(detail::str_or_empty(c["team"]["id"]).c_str());
+      const int score = detail::schedule_score(c["score"]);
+      const bool won = c["winner"] | false;
+      if (id == our_team_id) {
+        ours = true;
+        r.home = detail::str_or_empty(c["homeAway"]) == "home";
+        r.us = score;
+        we_won = won;
+      } else {
+        r.opp_abbr = detail::str_or_empty(c["team"]["abbreviation"]);
+        r.them = score;
+        they_won = won;
+      }
+    }
+    if (!ours || r.opp_abbr.empty())
+      continue;
+    r.valid = true;
+    r.epoch = at;
+    r.event_id = detail::str_or_empty(ev["id"]);
+    // Level scores: a shootout's winner, else a draw
+    r.result = r.us > r.them ? 'W' : r.us < r.them ? 'L' : we_won ? 'W' : they_won ? 'L' : 'D';
+    out = std::move(r);
   }
   return true;
 }

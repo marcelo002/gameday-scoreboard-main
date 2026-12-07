@@ -388,7 +388,7 @@ INITIAL = {
     "visit": False, "visit_follow": False,
     # idle_view is "", "clock", "scores", "today" or "logo" (idle.h)
     "idle": 0, "idledim": 0, "night": False, "nightstart": "22:00", "nightend": "07:00", "nightbri": 20,
-    "nightdark": False, "idleturn": 2, "idlesoon": 60,
+    "nightdark": False, "idleturn": 2, "idlesoon": 60, "idleteam": 20,
     "idle_view": "", "night_now": False, "dark": False,
     # split 0-8 (split.h); state_doc() derives split_at, split_now
     "split": 0, "splitteam": {}, "split_at": "", "split_now": "",
@@ -1112,6 +1112,8 @@ def apply_set(kv):
             STATE["idleturn"] = min(LIMITS["kIdleTurnMax"], max(1, atoi(v)))
         elif k == "idlesoon":
             STATE["idlesoon"] = min(LIMITS["kIdleSoonMax"], max(0, atoi(v)))
+        elif k == "idleteam":
+            STATE["idleteam"] = min(LIMITS["kTeamPageMax"], max(LIMITS["kTeamPageMin"], atoi(v)))
         elif k in MARKET_KEYS:
             markets_set(k, v)
         elif k in FLIGHT_SET_KEYS:

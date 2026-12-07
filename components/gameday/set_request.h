@@ -34,7 +34,7 @@ constexpr const char *kSetKeys[] = {"follow",    "team",       "mode",      "rot
                                     "beta",      "alerts",     "alertfav",
                                     "anim",      "watch",     "watchstay",  "watchmine", "standing", "clocksize",  "textsize",
                                     "sportview", "idle",      "idledim",    "night",     "nightstart", "nightend", "nightbri",
-                                    "nightdark", "idleturn",   "idlesoon",
+                                    "nightdark", "idleturn",   "idlesoon",  "idleteam",
                                     "betdel",    "bet",        "propdel",   "prop",     "playerdel",  "player",
                                     "display",   "splitteam",  "split",     "full",     "areadetail"};
 
@@ -275,6 +275,7 @@ enum class SetKind : uint8_t {
   NIGHT_DARK,   // on: night hours turn the panel off
   IDLE_TURN,    // value, minutes per idle page in turn
   IDLE_SOON,    // value, minutes before a game; 0 never
+  IDLE_TEAM,    // value, seconds per team summary page
   BET,          // slot (0 first empty), bet: a manual bet
   BET_DEL,      // slot: empties it
   PROP,         // slot (0 first empty), prop: a player prop bet
@@ -679,6 +680,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::IDLE_TURN;
     op.value = read_int(v);
     op.value = op.value < 1 ? 1 : op.value > kIdleTurnMax ? kIdleTurnMax : op.value;
+    return true;
+  }
+  if (k == "idleteam") {
+    op.kind = SetKind::IDLE_TEAM;
+    op.value = read_int(v);
+    op.value = op.value < kTeamPageMin ? kTeamPageMin : op.value > kTeamPageMax ? kTeamPageMax : op.value;
     return true;
   }
   if (k == "idlesoon") {

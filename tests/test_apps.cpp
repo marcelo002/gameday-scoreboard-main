@@ -10,6 +10,7 @@
 #include "health.h"
 #include "set_request.h"
 #include "split.h"
+#include "team_summary.h"
 
 using namespace espn;
 using esphome::gameday::rows_geom;
@@ -453,6 +454,122 @@ void test_health_apps() {
   ACHECK(doc["flights"].isNull());
 }
 
+
+void test_team_summary() {
+  const uint8_t both = (uint8_t) (kGameDayOnly | (1u << (int) Display::WEATHER) | (1u << (int) Display::FLIGHTS));
+  const uint8_t r = (uint8_t) IdleShow::ROTATE, t = (uint8_t) IdleShow::TEAMS;
+  // Weather 120 s, flights 120 s, then 3 teams at 20 s: a 300 s cycle.
+  auto pick = [&](uint8_t show, int64_t now, int teams, bool home = true) {
+    return idle_pick(show, both, home, false, now, 120, teams, 20);
+  };
+  ACHECK(pick(r, 3000, 3).app == Display::WEATHER && pick(r, 3000, 3).team == -1);  // 3000 % 300 = 0
+  ACHECK(pick(r, 3119, 3).app == Display::WEATHER);
+  ACHECK(pick(r, 3120, 3).app == Display::FLIGHTS);
+  ACHECK(pick(r, 3240, 3).team == 0 && pick(r, 3240, 3).app == Display::GAMEDAY);
+  ACHECK(pick(r, 3260, 3).team == 1);
+  ACHECK(pick(r, 3299, 3).team == 2);
+  ACHECK(pick(r, 3300, 3).app == Display::WEATHER);
+  // No teams: weather and flights as before.
+  ACHECK(pick(r, 120, 0).app == Display::FLIGHTS && pick(r, 120, 0).team == -1);
+  // No home: the teams alone.
+  ACHECK(pick(r, 0, 2, false).team == 0 && pick(r, 25, 2, false).team == 1);
+  ACHECK(pick(r, 0, 0, false).app == Display::GAMEDAY);
+  // Teams only, home or not.
+  ACHECK(pick(t, 0, 2).team == 0 && pick(t, 20, 2).team == 1 && pick(t, 40, 2).team == 0);
+  ACHECK(pick(t, 5, 0).team == -1 && pick(t, 5, 0).app == Display::GAMEDAY);
+  // Weather alone ignores teams.
+  ACHECK(pick((uint8_t) IdleShow::WEATHER, 3240, 3).app == Display::WEATHER);
+  ACHECK(team_page_seconds(0) == kTeamPageDefault && team_page_seconds(1) == kTeamPageMin &&
+         team_page_seconds(200) == kTeamPageMax && team_page_seconds(30) == 30);
+
+  // Hidden once the season is over.
+  const int64_t now = 1800000000;
+  ACHECK(team_card_due(true, GameState::PRE, now + 3600, now, 0));
+  ACHECK(team_card_due(true, GameState::IN, now - 3600, now, kSeasonHorizon));
+  ACHECK(!team_card_due(true, GameState::POST, now - 3600, now, 0));
+  ACHECK(!team_card_due(false, GameState::PRE, now + 3600, now, 0));
+  ACHECK(!team_card_due(true, GameState::PRE, now + kSeasonHorizon + 86400, now, kSeasonHorizon));
+
+  // Day and time labels.
+  struct tm n{};
+  n.tm_year = 126;
+  n.tm_mon = 11;
+  n.tm_mday = 7;
+  n.tm_hour = 9;
+  n.tm_wday = 1;  // Mon Dec 7 2026
+  struct tm k = n;
+  k.tm_mday = 13;
+  k.tm_wday = 0;
+  k.tm_hour = 13;
+  ACHECK(summary_when(k, n, false) == "Su 1PM");
+  k.tm_hour = 19;
+  k.tm_min = 30;
+  ACHECK(summary_when(k, n, false) == "Su 7:30P");
+  ACHECK(summary_when(k, n, true) == "Su TBD");
+  k.tm_mday = 14;
+  k.tm_wday = 1;
+  ACHECK(summary_when(k, n, false) == "Dec 14");
+  k.tm_hour = 0;
+  k.tm_min = 5;
+  ACHECK(summary_time(k) == "12:05A");
+
+  LastResult w;
+  w.valid = true;
+  w.us = 31;
+  w.them = 24;
+  w.result = 'W';
+  ACHECK(summary_score(w, 8) == "W 31-24");
+  w.us = 108;
+  w.them = 112;
+  w.result = 'L';
+  ACHECK(summary_score(w, 8) == "L108-112");
+  ACHECK(summary_opp(true, "MIA") == "vs MIA" && summary_opp(false, "KC") == "@ KC");
+
+  // A finished game as the last result.
+  GameSnapshot g;
+  g.valid = true;
+  g.state = GameState::POST;
+  g.completed = true;
+  g.opp_abbr = "NE";
+  g.team_score = 24;
+  g.opp_score = 26;
+  LastResult seen;
+  ACHECK(last_of(g, seen) && seen.result == 'L' && !seen.home && seen.opp_abbr == "NE");
+  g.completed = false;  // postponed
+  ACHECK(!last_of(g, seen));
+
+  // The frame: logo, labels, page count.
+  TeamCard c;
+  c.league = 0;
+  c.espn_id = 2;
+  c.abbr = "BUF";
+  c.record = "9-4";
+  c.color = 0x2060FF;
+  c.last = w;
+  c.last.opp_abbr = "OKC";
+  c.next_opp = "KC";
+  c.next_side = true;
+  AppFrame f;
+  team_summary_frame(c, 1, 3, "Su 1PM", 64, 64, f,
+                     [](const char *, uint8_t, uint8_t, char *, size_t) -> size_t { return 0; });
+  ACHECK(f.icons.size() == 1 && f.icons[0].x == 0 && f.icons[0].y == 0 && std::string(f.icons[0].key) == "0:2");
+  ACHECK(f.icons[0].alt >= 0 && f.texts[f.icons[0].alt].text == "BUF");
+  ACHECK(f.bar.w == 64 && f.bar.h == 32);
+  bool page = false, when = false, opp = false;
+  for (const AppText &x : f.texts) {
+    page = page || x.text == "2/3";
+    when = when || (x.text == "Su 1PM" && x.y == 48);
+    opp = opp || x.text == "@ KC";
+    ACHECK(x.x >= 0 && x.x + x.w <= 64 && x.y >= 0 && x.y + 8 <= 64);
+  }
+  ACHECK(page && when && opp);
+  ACHECK(app_frame_board(f));
+  // Centered on a wider area.
+  AppFrame wide;
+  team_summary_frame(c, 0, 1, "", 128, 64, wide, nullptr);
+  ACHECK(wide.icons.empty() && wide.bar.x == 32);
+}
+
 }  // namespace
 
 int run_app_tests(int &total_checks) {
@@ -468,6 +585,7 @@ int run_app_tests(int &total_checks) {
   test_timing();
   test_app_slots();
   test_health_apps();
+  test_team_summary();
   total_checks += checks;
   return failures;
 }
