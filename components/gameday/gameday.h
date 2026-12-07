@@ -49,6 +49,7 @@
 #include "source_hockeytech.h"
 #include "source_mlbstats.h"
 #include "split.h"
+#include "team_summary.h"
 #include "startup.h"
 #include "update_mirror.h"
 #include "watch.h"
@@ -428,6 +429,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_night_dark(bool on);
   void set_idle_turn(int minutes);
   void set_idle_soon(int minutes);
+  void set_idle_team(int seconds);
   // The idle or night cap is darker than want.
   bool idle_dimmed(uint8_t want) const {
     return ::espn::idle_caps(want, this->idle_, this->idle_prefs_.night_bri, this->idle_prefs_.dim, this->night_.on);
@@ -639,7 +641,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t night_dark;  // night hours turn the panel off
     uint8_t turn;        // minutes per page in turn, 0 default
     uint8_t soon;        // minutes before a game, 0 default
-    uint8_t spare;
+    uint8_t team_s;      // seconds per team page, 0 default
   } __attribute__((packed));
   static_assert(sizeof(IdlePrefs) == 12, "IdlePrefs is saved as it is: a new size resets every setting in it");
   void save_idle_prefs_() { this->idle_pref_.save(&this->idle_prefs_); }
@@ -673,6 +675,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool need_upcoming{false};
     std::vector<::espn::Upcoming> upcoming;
     bool upcoming_ok{false};
+    // the teams summary's last result rides along too
+    bool need_last{false};
+    ::espn::LastResult last;
+    bool last_ok{false};
     bool no_event{false};
     GameSnapshot game;
     bool game_ok{false};
@@ -1233,6 +1239,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t stuck_for_ms{0};  // and how long it lasts
     std::vector<Schedule> comps;  // soccer: reads per competition, as Job::comps
     int comp_next{-1};            // the cup read due next, -1 when none
+    ::espn::LastResult last;      // latest final, for the teams summary
+    uint32_t last_ms{0};          // last results read
   };
   // The favorite cards are ~1 KB each and internal heap is the panel's
   // scarcest resource: PSRAM (logo_cache.h's allocator).
@@ -1500,6 +1508,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // The idle display's Weather or Flight Tracker.
   ::espn::Display idle_app_{::espn::Display::GAMEDAY};
+  // The teams summary's favorite, -1 none; its page.
+  int idle_team_{-1};
+  int idle_team_page_{0}, idle_team_pages_{0};
+  // Favorites with a game to come.
+  std::vector<int> summary_teams_(int64_t now) const;
+  bool summary_wanted_() const;
+  bool teams_fields_(UpdateFields &f);
+  bool fetch_last_(const ::espn::Team *team, ::espn::LastResult &out);
+  void frame_fields_(::espn::AppFrame &fr, ::espn::App *a, ::espn::Display d, int w, int h, UpdateFields &f,
+                     LogoCache::Surface pin, int64_t now);
   // A followed game starts within the lead time.
   bool idle_soon_() const;
   bool app_busy_(::espn::Display d) const;

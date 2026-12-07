@@ -3311,10 +3311,14 @@ test("the idle display offers weather and flights, their timing, and dark at nig
   await idle.selectOption("8");
   await expectSet(request, { idle: "8" });
   await expect(page.locator("#idleTurnRow")).toBeVisible();
-  const turn = page.getByRole("combobox", { name: "Each for" });
+  const turn = page.getByRole("combobox", { name: "Weather and flights each for" });
   await expect(turn).toHaveValue("2");
   await turn.selectOption("5");
   await expectSet(request, { idleturn: "5" });
+  const teamFor = page.getByRole("combobox", { name: "Each team for" });
+  await expect(teamFor).toHaveValue("20");
+  await teamFor.selectOption("30");
+  await expectSet(request, { idleteam: "30" });
   const soon = page.getByRole("combobox", { name: /^Next game back/ });
   await expect(soon).toHaveValue("60");
   await soon.selectOption("30");
@@ -3325,11 +3329,19 @@ test("the idle display offers weather and flights, their timing, and dark at nig
   await dark.click();
   await expectSet(request, { nightdark: "1" });
   const st = await deviceState(request);
-  expect([st.idle, st.idleturn, st.idlesoon, st.nightdark]).toEqual([8, 5, 30, true]);
+  expect([st.idle, st.idleturn, st.idlesoon, st.idleteam, st.nightdark]).toEqual([8, 5, 30, 30, true]);
   await page.reload();
   await expect(turn).toHaveValue("5");
+  await expect(teamFor).toHaveValue("30");
   await expect(soon).toHaveValue("30");
   await expect(dark).toBeChecked();
+
+  // My teams: no weather turn, no home needed.
+  await idle.selectOption("9");
+  await expectSet(request, { idle: "9" });
+  await expect(page.locator("#idleTeamRow")).toBeVisible();
+  await expect(page.locator("#idleTurnRow")).toBeHidden();
+  await expect(page.locator("#idleSoonRow")).toBeVisible();
 
   // No home yet: the page says so.
   await reset(request, { idle: 7 });
@@ -3342,9 +3354,10 @@ test("the idle display offers weather and flights, their timing, and dark at nig
   await page.reload();
   await expect(page.locator("#idleNow")).toHaveText("The panel is dark for the night hours until a game you follow starts.");
   // Firmware without them leaves the rows out.
-  await reset(request, { idle: 8, idleturn: null, idlesoon: null, nightdark: null, night: true });
+  await reset(request, { idle: 8, idleturn: null, idlesoon: null, idleteam: null, nightdark: null, night: true });
   await page.reload();
   await expect(page.locator("#idleTurnRow")).toBeHidden();
+  await expect(page.locator("#idleTeamRow")).toBeHidden();
   await expect(page.locator("#idleSoonRow")).toBeHidden();
   await expect(page.locator("#nightDarkRow")).toBeHidden();
 });

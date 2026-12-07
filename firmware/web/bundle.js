@@ -142,9 +142,10 @@ document.body.innerHTML = `
             <div class="ctl"><label for="idle">Idle display<small id="idleHint"></small></label><select id="idle">
               <option value="0">Next game</option><option value="1">Clock</option><option value="2">Scores</option>
               <option value="3">My team today</option><option value="4">Off or dim</option><option value="5">Team logo</option>
-              <option value="6">Weather</option><option value="7">Flight Tracker</option><option value="8">Weather and flights</option>
+              <option value="6">Weather</option><option value="7">Flight Tracker</option><option value="8">Weather, flights and teams</option><option value="9">My teams</option>
             </select></div>
-            <div class="ctl" id="idleTurnRow" hidden><label for="idleturn">Each for</label><select id="idleturn" aria-label="Each for"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>
+            <div class="ctl" id="idleTurnRow" hidden><label for="idleturn">Weather and flights each for</label><select id="idleturn" aria-label="Weather and flights each for"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>
+            <div class="ctl" id="idleTeamRow" hidden><label for="idleteam">Each team for<small>Each favorite with a game to come gets a page.</small></label><select id="idleteam" aria-label="Each team for"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option></select></div>
             <div class="ctl" id="idleSoonRow" hidden><label for="idlesoon">Next game back<small>The board returns this long before a game you follow starts.</small></label><select id="idlesoon" aria-label="Next game back"><option value="0">At the start</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option></select></div>
             <p class="hint" id="idleHome" hidden>Set a home on the Flight Tracker card first. Until then the panel shows the clock.</p>
             <div class="ctl" id="idleDimRow" hidden><label for="idledim">Dim to<small>0 turns the screen off. Power stays on.</small></label><input type="range" id="idledim" min="0" max="255" step="1"><span class="val" id="idledimVal" aria-hidden="true"></span></div>
@@ -524,7 +525,7 @@ bootaddr: (v) => v === "1", today: (v) => v === "1", autoupd: (v) => v === "1", 
 follow: (v) => v === "1",
 alerts: Number, alertfav: (v) => v === "1", anim: (v) => v === "1",
 idle: Number, idledim: Number, nightbri: Number, night: (v) => v === "1",
-nightdark: (v) => v === "1", idleturn: Number, idlesoon: Number,
+nightdark: (v) => v === "1", idleturn: Number, idlesoon: Number, idleteam: Number,
 nightstart: String, nightend: String,
 watch: (v) => v === "1", watchstay: Number, watchmine: (v) => v === "1",
 split: Number, splitteam: (v) => (v && v !== "none" ? ref(v) : {}), display: Number, full: (v) => v === "1",
@@ -966,7 +967,8 @@ const IDLE_HINTS = [
 "Your team's logo, big, in its colors, with its name and its next game or last result. In Favorite teams, the one playing next.",
 "The weather at home: now, the next hours and days, the radar and any alerts.",
 "The planes flying near home. With none nearby, the weather.",
-"The weather and the planes near home in turn, skipping the planes when none are nearby.",
+"The weather, the planes near home and a page for each favorite team in turn, skipping the planes when none are nearby.",
+"A page for each favorite team with a game to come: its logo, record, last result and next game. Needs Favorite teams.",
 ];
 const idleSelect = $("#idle");
 idleSelect.onchange = () => setGD({ idle: idleSelect.value });
@@ -974,6 +976,8 @@ const idleTurn = $("#idleturn");
 idleTurn.onchange = () => setGD({ idleturn: idleTurn.value });
 const idleSoon = $("#idlesoon");
 idleSoon.onchange = () => setGD({ idlesoon: idleSoon.value });
+const idleTeam = $("#idleteam");
+idleTeam.onchange = () => setGD({ idleteam: idleTeam.value });
 const idleDim = $("#idledim");
 idleDim.oninput = () => ($("#idledimVal").textContent = idleDim.value);
 idleDim.onchange = () => setGD({ idledim: idleDim.value });
@@ -991,15 +995,21 @@ const show = Number(S.idle) || 0;
 if (document.activeElement !== idleSelect) idleSelect.value = String(show);
 $("#idleHint").textContent = IDLE_HINTS[show] || "";
 $("#idleDimRow").hidden = show !== 4;
-const app = show >= 6 && show <= 8;
+const app = show >= 6 && show <= 9;
 $("#idleTurnRow").hidden = show !== 8 || S.idleturn === undefined;
+$("#idleTeamRow").hidden = (show !== 8 && show !== 9) || S.idleteam === undefined;
 $("#idleSoonRow").hidden = !app || S.idlesoon === undefined;
-$("#idleHome").hidden = !app || !S.flights || !!S.flights.home;
+$("#idleHome").hidden = !app || show === 9 || !S.flights || !!S.flights.home;
 $("#nightDarkRow").hidden = S.nightdark === undefined;
 if (document.activeElement !== idleTurn && S.idleturn !== undefined) {
 const t = String(S.idleturn);
 if (![...idleTurn.options].some((o) => o.value === t)) idleTurn.add(new Option(t + " minutes", t));
 idleTurn.value = t;
+}
+if (document.activeElement !== idleTeam && S.idleteam !== undefined) {
+const t = String(S.idleteam);
+if (![...idleTeam.options].some((o) => o.value === t)) idleTeam.add(new Option(t + " seconds", t));
+idleTeam.value = t;
 }
 if (document.activeElement !== idleSoon && S.idlesoon !== undefined) {
 const t = String(S.idlesoon);
@@ -1018,7 +1028,7 @@ nightBri.value = S.nightbri || 1;
 $("#nightbriVal").textContent = String(S.nightbri || 1);
 }
 const now = { clock: "the clock", scores: "recent scores", today: "today's game", logo: "your team's logo",
-weather: "the weather", flights: "the planes nearby" }[S.idle_view];
+weather: "the weather", flights: "the planes nearby", teams: "your teams" }[S.idle_view];
 const main = ((S.displays || []).find((d) => d.id === Number(S.display || 0)) || {}).key;
 const wakes = { f1: "an F1 session is on", markets: "a market you listed opens", flights: "a plane comes near",
 weather: "the National Weather Service has a warning or a watch out for home" }[main];

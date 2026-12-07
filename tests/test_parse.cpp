@@ -359,6 +359,42 @@ static void test_odd_documents() {
   std::vector<Upcoming> up;
   CHECK(parse_upcoming_str(R"({"events":[]})", 3, 4, up));
   CHECK(up.empty());
+  // The teams summary's last result, in ESPN's schedule shapes.
+  LastResult last;
+  CHECK(parse_last_result_str(R"({"events":[]})", 2, last));
+  CHECK(!last.valid);
+  const std::string nfl = R"({"events":[
+    {"id":"10","date":"2026-11-30T18:00Z","competitions":[{"status":{"type":{"state":"post","completed":true}},
+      "competitors":[{"homeAway":"home","winner":true,"team":{"id":"2","abbreviation":"BUF"},"score":{"value":31.0,"displayValue":"31"}},
+                     {"homeAway":"away","winner":false,"team":{"id":"15","abbreviation":"MIA"},"score":{"value":24.0,"displayValue":"24"}}]}]},
+    {"id":"11","date":"2026-12-06T21:25Z","competitions":[{"status":{"type":{"state":"post","completed":true}},
+      "competitors":[{"homeAway":"home","winner":true,"team":{"id":"17","abbreviation":"NE"},"score":{"value":26.0,"displayValue":"26"}},
+                     {"homeAway":"away","winner":false,"team":{"id":"2","abbreviation":"BUF"},"score":{"value":24.0,"displayValue":"24"}}]}]},
+    {"id":"12","date":"2026-12-13T18:00Z","competitions":[{"status":{"type":{"state":"pre","completed":false}},
+      "competitors":[{"homeAway":"home","team":{"id":"12","abbreviation":"KC"}},{"homeAway":"away","team":{"id":"2","abbreviation":"BUF"}}]}]}]})";
+  CHECK(parse_last_result_str(nfl, 2, last));
+  CHECK(last.valid && last.event_id == "11" && last.opp_abbr == "NE" && !last.home);
+  CHECK(last.us == 24 && last.them == 26 && last.result == 'L');
+  // Soccer lists newest first; a postponed game is not a result.
+  const std::string epl = R"({"events":[
+    {"id":"21","date":"2026-12-09T20:00Z","competitions":[{"status":{"type":{"state":"post","completed":false}},
+      "competitors":[{"homeAway":"home","team":{"id":"359","abbreviation":"ARS"},"score":"0"},{"homeAway":"away","team":{"id":"363","abbreviation":"CHE"},"score":"0"}]}]},
+    {"id":"20","date":"2026-12-06T15:00Z","competitions":[{"status":{"type":{"state":"post","completed":true}},
+      "competitors":[{"homeAway":"away","winner":false,"team":{"id":"359","abbreviation":"ARS"},"score":{"displayValue":"1"}},
+                     {"homeAway":"home","winner":false,"team":{"id":"364","abbreviation":"LIV"},"score":{"displayValue":"1"}}]}]},
+    {"id":"19","date":"2026-12-02T20:00Z","competitions":[{"status":{"type":{"state":"post","completed":true}},
+      "competitors":[{"homeAway":"home","winner":true,"team":{"id":"359","abbreviation":"ARS"},"score":{"displayValue":"3"}},
+                     {"homeAway":"away","winner":false,"team":{"id":"388","abbreviation":"COV"},"score":{"displayValue":"0"}}]}]}]})";
+  CHECK(parse_last_result_str(epl, 359, last));
+  CHECK(last.event_id == "20" && last.result == 'D' && last.opp_abbr == "LIV" && last.us == 1 && last.them == 1);
+  // Level score with a shootout winner.
+  const std::string so = R"({"events":[{"id":"30","date":"2026-12-05T00:00Z","competitions":[{"status":{"type":{"state":"post","completed":true}},
+      "competitors":[{"homeAway":"home","winner":false,"team":{"id":"1","abbreviation":"BOS"},"score":"2"},
+                     {"homeAway":"away","winner":true,"team":{"id":"5","abbreviation":"DET"},"score":"2"}]}]}]})";
+  CHECK(parse_last_result_str(so, 1, last));
+  CHECK(last.result == 'L' && last.home);
+  CHECK(results_url(League::EPL, 359).find("/teams/359/schedule") != std::string::npos);
+  CHECK(results_url(League::EPL, 359).find("fixture") == std::string::npos);
   Schedule s;
   CHECK(parse_team_str(R"({"team":{}})", s));
   CHECK(s.valid);
@@ -9153,7 +9189,7 @@ static void test_idle_state() {
   // A byte from a newer firmware: the mode's own board.
   in.clock_valid = true;
   in.minute = 12 * 60;
-  in.show = 9;
+  in.show = 10;
   CHECK(idle_state(in).view == IdleView::BOARD);
   CHECK(std::string(idle_view_key(IdleView::BOARD)).empty());
   CHECK_EQ(std::string(idle_view_key(IdleView::TODAY)), std::string("today"));

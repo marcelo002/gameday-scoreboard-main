@@ -21,14 +21,15 @@ enum class IdleShow : uint8_t {
   LOGO = 5,
   WEATHER = 6,
   FLIGHTS = 7,
-  ROTATE = 8  // Weather and flights in turn
+  ROTATE = 8,  // Weather, flights and teams in turn
+  TEAMS = 9    // Favorite teams summary
 };
-constexpr int kIdleCount = 9;
+constexpr int kIdleCount = 10;
 
-// Weather, Flight Tracker, or both in turn.
+// Weather, flights, teams, or all in turn.
 inline bool idle_shows_app(uint8_t show) {
   return show == (uint8_t) IdleShow::WEATHER || show == (uint8_t) IdleShow::FLIGHTS ||
-         show == (uint8_t) IdleShow::ROTATE;
+         show == (uint8_t) IdleShow::ROTATE || show == (uint8_t) IdleShow::TEAMS;
 }
 
 // Minutes per page in turn; saved 0 is the default.
@@ -36,6 +37,16 @@ constexpr int kIdleTurnDefault = 2;
 constexpr int kIdleTurnMax = 60;
 inline int idle_turn_minutes(uint8_t saved) {
   return saved == 0 ? kIdleTurnDefault : saved > kIdleTurnMax ? kIdleTurnMax : saved;
+}
+
+// Seconds per team page; saved 0 is the default.
+constexpr int kTeamPageDefault = 20;
+constexpr int kTeamPageMin = 5;
+constexpr int kTeamPageMax = 120;
+inline int team_page_seconds(uint8_t saved) {
+  if (saved == 0)
+    return kTeamPageDefault;
+  return saved < kTeamPageMin ? kTeamPageMin : saved > kTeamPageMax ? kTeamPageMax : saved;
 }
 
 // Next game back before kickoff; saved 0 default, 255 never.
@@ -67,7 +78,7 @@ constexpr int kNightEndDefault = 7 * 60;
 constexpr int kNightBrightnessDefault = 20;
 
 // Views map to offseason.h (CLOCK) and recap.h (SCORES).
-enum class IdleView : uint8_t { BOARD = 0, CLOCK, SCORES, TODAY, LOGO, APP };
+enum class IdleView : uint8_t { BOARD = 0, CLOCK, SCORES, TODAY, LOGO, APP, TEAMS };
 
 struct IdleState {
   IdleView view{IdleView::BOARD};
@@ -116,6 +127,7 @@ inline IdleState idle_choice(uint8_t show, bool night, bool soon = false) {
     case IdleShow::WEATHER:
     case IdleShow::FLIGHTS:
     case IdleShow::ROTATE:
+    case IdleShow::TEAMS:
       s.view = night ? IdleView::CLOCK : soon ? IdleView::BOARD : IdleView::APP;
       break;
     case IdleShow::CLOCK:
@@ -390,6 +402,8 @@ inline const char *idle_view_key(IdleView v) {
       return "logo";
     case IdleView::APP:
       return "app";
+    case IdleView::TEAMS:
+      return "teams";
     default:
       return "";
   }
