@@ -501,6 +501,24 @@ void test_app() {
   const size_t n = a->rotation(now, list, kPages);
   WCHECK(n == 6 && list[0] == Page::ALERTS && list[1] == Page::NOW && list[4] == Page::RADAR && list[5] == Page::AIR,
          "every page, the warning first: %d", (int) n);
+  // Pages the owner hid leave the rotation
+  WCHECK(a->set("wxhide", "48") == espn::AppSet::CHANGED && a->set("wxhide", "48") == espn::AppSet::SAME &&
+             a->set("wxhide", "63") == espn::AppSet::REFUSED && a->set("wxhide", "x") == espn::AppSet::REFUSED &&
+             a->set("wxhide", "") == espn::AppSet::REFUSED,
+         "the page switches");
+  {
+    Page hl[kPages];
+    const size_t hn = a->rotation(now, hl, kPages);
+    WCHECK(hn == 4 && hl[3] == Page::DAILY, "radar and air hidden: %d", (int) hn);
+    for (int dt = 0; dt < 60; dt++)
+      WCHECK(a->page(now + dt) != Page::RADAR && a->page(now + dt) != Page::AIR, "never a hidden page");
+    JsonDocument hs;
+    a->state(hs.to<JsonObject>(), now);
+    WCHECK(hs["hide"] == 48, "state: hide");
+    a->set("wxhide", "61");
+    WCHECK(a->rotation(now, hl, kPages) == 1 && a->page(now + 7) == Page::NOW, "only Now: it stays");
+  }
+  a->set("wxhide", "0");
   static const int kSizes[][2] = {{64, 64}, {128, 64}, {192, 64}, {256, 64}, {128, 128}};
   for (const auto &sz : kSizes) {
     a->shown(true);

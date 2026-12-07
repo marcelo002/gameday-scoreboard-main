@@ -3762,7 +3762,7 @@ test("the Flight Tracker card finds a home by name and keeps the radius and rece
   await expect(page.locator("#flightNow")).toHaveText("Looking for planes.");
   const st = await deviceState(request);
   expect(st.flights).toEqual({ home: "40.6501,-73.9496", place: "Brooklyn, New York, United States", radius: 25,
-                               radius_unit: "mi", receiver: "192.168.1.50", units: "imperial" });
+                               radius_unit: "mi", receiver: "192.168.1.50", hide: 0, units: "imperial" });
   expect(st.display_now).toBe("flights");
 
   await page.locator("#flightClear").click();
@@ -5189,8 +5189,31 @@ test("the Weather card finds a home, shares it and turns warnings in the ticker 
   await expectSet(request, { wxticker: "1" });
   await expect(sw).toHaveAttribute("aria-checked", "true");
   const st = await deviceState(request);
-  expect(st.weather).toEqual({ ticker: 1, units: "imperial", home: "41.7336,-92.4455",
+  expect(st.weather).toEqual({ ticker: 1, hide: 0, units: "imperial", home: "41.7336,-92.4455",
                                place: "Brooklyn, Iowa, United States" });
+  // Each page has a switch; the last one on stays on
+  const radar = page.getByRole("switch", { name: "Radar page" });
+  await expect(radar).toHaveAttribute("aria-checked", "true");
+  await radar.click();
+  await expectSet(request, { wxhide: "16" });
+  await expect(radar).toHaveAttribute("aria-checked", "false");
+  expect((await deviceState(request)).weather.hide).toBe(16);
+  await radar.click();
+  await expectSet(request, { wxhide: "0" });
+  for (const name of ["Alerts", "Hourly", "Daily", "Radar", "Air quality"])
+    await page.getByRole("switch", { name: name + " page" }).click();
+  await expectSet(request, { wxhide: "61" });
+  await expect(page.getByRole("switch", { name: "Now page" })).toBeDisabled();
+  for (const name of ["Alerts", "Hourly", "Daily", "Radar", "Air quality"])
+    await page.getByRole("switch", { name: name + " page" }).click();
+  await expectSet(request, { wxhide: "0" });
+  // The Flight Tracker's screens
+  const list = page.getByRole("switch", { name: "Nearby list page" });
+  await list.click();
+  await expectSet(request, { flyhide: "2" });
+  await expect(list).toHaveAttribute("aria-checked", "false");
+  await list.click();
+  await expectSet(request, { flyhide: "0" });
   expect(st.flights.home).toBe("41.7336,-92.4455");
   await page.getByRole("combobox", { name: "Showing" }).selectOption({ label: "Weather" });
   await expectSet(request, { display: "4" });

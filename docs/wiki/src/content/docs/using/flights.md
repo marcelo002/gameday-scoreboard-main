@@ -87,6 +87,18 @@ A plane with no airline, like a private plane, shows its type once on a card 128
 - On two rows of two, the top half shows the 128x64 card, with its picture, and the bottom half shows the radar and the nearby list in turn. The list shows six planes with their type, altitude and distance, and the routes of the nearest three stay in the ticker.
 - When the plane on the card is the only one nearby, the radar stays on screen rather than an empty list.
 
+### Choose the screens
+
+:::note[Coming in the next release]
+The Flight Tracker card on the device page has a switch for each screen: **Plane card**, **Nearby list** and **Radar map**, all on to start. Turn one off and the panel leaves it out wherever screens take turns, on the main board, in the second area and as the [idle display](/using/modes/#when-nothing-is-on-the-idle-display):
+
+- On 64x64 and 128x64, with **Plane card** off the list stays up, and with **Nearby list** off the card stays up.
+- With the radar on the extra panels, the card stays where it is, and the other half shows only the list with **Radar map** off, or only the radar with **Nearby list** off.
+- On three panels in a row the card and the list show together, so these switches change nothing there, and **Radar map** changes nothing where there's no radar.
+
+At least one stays on: the switch of the last screen on can't be turned off.
+:::
+
 On the radar, your home is the white dot in the middle, north is up (the **N** on the ring), and the ring is your **Within** distance, labeled at the bottom right, like **10MI**. When the distance is an even number, a dotted ring marks half of it. Each plane is a small arrow pointing the way it's flying, or a dot when its heading isn't known; a short dash is a plane on the ground. The plane on the card is yellow with brackets around it, so the two halves read together, and a plane in an emergency is red. Planes farther than your distance are left out.
 
 The town or city your home is in is named near the white dot, clear of the planes' labels, when there's room for it. The nearest plane has its callsign beside it (its registration when it has no callsign), even while the card stays a little longer on a plane that's no longer the nearest; the card's plane is the yellow one in brackets. The others carry the number of their row in the nearby list, which is numbered **1** to **6** on these two layouts, so a row in the list can be found on the radar. A number with no room beside its plane is left off.

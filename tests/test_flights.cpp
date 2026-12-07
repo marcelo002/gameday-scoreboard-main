@@ -1740,7 +1740,7 @@ void test_prefs() {
   std::string out;
   serializeJson(d, out);
   FCHECK_EQ(out, "{\"home\":\"40.7100,-74.0100\",\"place\":\"Manhattan\",\"radius\":10,\"radius_unit\":\"mi\","
-                 "\"receiver\":\"\",\"units\":\"imperial\"}");
+                 "\"receiver\":\"\",\"hide\":0,\"units\":\"imperial\"}");
 }
 
 // ---- The display ------------------------------------------------------------------
@@ -1930,6 +1930,20 @@ void test_widen() {
   f = espn::AppFrame();
   r.app.frame(64, 64, r.now + 24, f);
   FCHECK(frame_has_color(f, "Within 50mi", kColRoute), "the small list: %s", frame_text(f).c_str());
+  // A hidden screen: the other one only
+  r.app.set("flyhide", "1");
+  for (int s : {32, 40}) {
+    f = espn::AppFrame();
+    r.app.frame(64, 64, r.now + s, f);
+    FCHECK(frame_has_color(f, "Within 50mi", kColRoute), "card hidden, the list: %s", frame_text(f).c_str());
+  }
+  r.app.set("flyhide", "2");
+  for (int s : {48, 56}) {
+    f = espn::AppFrame();
+    r.app.frame(64, 64, r.now + s, f);
+    FCHECK(!frame_has_color(f, "Within 50mi", kColRoute), "list hidden, the card: %s", frame_text(f).c_str());
+  }
+  r.app.set("flyhide", "0");
   f = espn::AppFrame();
   r.app.frame(192, 64, r.now, f);
   FCHECK(frame_has_color(f, "Within 50mi", kColRoute), "three wide: %s", frame_text(f).c_str());
@@ -2455,6 +2469,21 @@ void test_radar_frames() {
     espn::AppFrame back;
     r.app.frame(w, h, r.now + 16, back);
     FCHECK(back.map.w == 128, "%dx%d: then the radar again", w, h);
+    // One screen hidden: the other stays
+    FCHECK(r.app.set("flyhide", "4") == espn::AppSet::CHANGED && r.app.set("flyhide", "7") == espn::AppSet::REFUSED,
+           "%dx%d: the screen switches", w, h);
+    for (int s : {0, 8, 16}) {
+      espn::AppFrame hf;
+      r.app.frame(w, h, r.now + 24 + s, hf);
+      FCHECK(hf.map.w == 0 && app_has(hf, "Nearby"), "%dx%d: radar hidden, the list", w, h);
+    }
+    r.app.set("flyhide", "2");
+    for (int s : {0, 8, 16}) {
+      espn::AppFrame hf;
+      r.app.frame(w, h, r.now + 48 + s, hf);
+      FCHECK(hf.map.w == 128, "%dx%d: list hidden, the radar", w, h);
+    }
+    r.app.set("flyhide", "0");
     // Before the first read and without a home: today's notes, whole
     Reads q;
     q.app.setup();

@@ -149,6 +149,8 @@ void prefs_clean(Prefs &p) {
   }
   p.place[kPlaceMax] = '\0';
   p.receiver[kReceiverMax] = '\0';
+  if (p.hide >= kHideAll)
+    p.hide = 0;
 }
 
 std::string coord_text(int32_t lat_e4, int32_t lon_e4) {
@@ -244,6 +246,10 @@ espn::AppSet prefs_set(Prefs &p, const std::string &key, const std::string &valu
       if (c <= 0x20 || c >= 0x7F)
         return espn::AppSet::REFUSED;
     copy_field(p.receiver, sizeof(p.receiver), v);
+  } else if (key == "flyhide") {
+    if (value.size() != 1 || value[0] < '0' || value[0] >= '0' + kHideAll)
+      return espn::AppSet::REFUSED;
+    p.hide = (uint8_t) (value[0] - '0');
   } else {
     return espn::AppSet::REFUSED;
   }
@@ -256,6 +262,7 @@ void prefs_state(const Prefs &p, const Units &u, JsonObject out) {
   out["radius"] = (uint16_t) p.radius;  // a copy: Prefs is packed
   out["radius_unit"] = dist_unit_key((DistUnit) p.radius_unit);
   out["receiver"] = (const char *) p.receiver;
+  out["hide"] = p.hide;
   out["units"] = u.dist == DistUnit::MILES ? "imperial" : "metric";
 }
 
@@ -723,8 +730,14 @@ void FlightsApp::frame_(int w, int h, int64_t now, espn::AppFrame &out) const {
       this->screen_s_ = now;
     }
   }
+  const uint8_t hide = this->prefs_.hide;
+  // The two screens taking turns; one hidden: the other
+  const uint8_t a = radar ? kHideRadar : kHideCard, both = a | kHideList;
+  bool list = this->list_;
+  if ((hide & both) != 0 && (hide & both) != both)
+    list = (hide & a) != 0;
   o.card = this->card_ < this->near_.n ? this->card_ : 0;
-  o.list = w < 192 && !radar && this->list_;
+  o.list = w < 192 && !radar && list;
   if (!radar) {
     put_text(out, flight_frame(this->near_, &this->routes_, o, (uint32_t) now));
     return;
@@ -736,7 +749,7 @@ void FlightsApp::frame_(int w, int h, int64_t now, espn::AppFrame &out) const {
   Frame fr = flight_frame(this->near_, &this->routes_, o, (uint32_t) now);
   const int hx = h == 64 ? 128 : 0, hy = h == 64 ? 0 : 64;
   // The card's plane alone: the radar stays
-  if (this->list_ && this->near_.n > 1)
+  if (list && (this->near_.n > 1 || (hide & kHideRadar) != 0))
     radar_list(fr, this->near_, o.card, o, hx, hy, kRadarH);
   else
     radar_map(this->near_, o.card, this->prefs_, this->shown_wide_, hx, hy, out.map);

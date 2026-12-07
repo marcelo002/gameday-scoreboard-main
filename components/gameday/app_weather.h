@@ -12,17 +12,22 @@
 namespace wx {
 
 // Its set keys, nullptr-ended; tests/web/mock_device.py reads this list.
-constexpr const char *kWeatherSetKeys[] = {"wxticker", nullptr};
+constexpr const char *kWeatherSetKeys[] = {"wxticker", "wxhide", nullptr};
 
 // Saved as it is: a new size resets it.
 struct Prefs {
   uint8_t ticker{0};  // warnings in every display's ticker
-  uint8_t spare[7]{};
+  uint8_t hide{0};    // pages left out, a bit per Page
+  uint8_t spare[6]{};
 } __attribute__((packed));
 static_assert(sizeof(Prefs) == 8, "Prefs is saved as it is: a new size resets the Weather settings");
 
 enum class Page : uint8_t { ALERTS = 0, NOW, HOURLY, DAILY, RADAR, AIR };
 static const int kPages = 6;
+// Every page hidden: refused, one stays.
+static const uint8_t kHideAll = (1u << kPages) - 1;
+// "wxhide": the hidden pages' bits; false refused.
+bool hide_from(const std::string &v, uint8_t &out);
 
 // Words wrapped to max glyphs a line; long words cut.
 std::vector<std::string> wrap(const std::string &text, size_t max);
@@ -83,6 +88,10 @@ class WeatherApp final : public espn::App {
   const Radar &radar() const { return this->rad_; }
   const espn::F1Host &host(Host h) const { return this->host_[h]; }
   bool ticker_on() const { return this->prefs_.ticker != 0; }
+  bool shows(Page p) const {
+    const uint8_t h = this->prefs_.hide >= kHideAll ? 0 : this->prefs_.hide;
+    return (h & (1u << (int) p)) == 0;
+  }
   // Radar frames to animate, oldest first; "" none.
   size_t radar_urls(int64_t now, int w, int h, std::string *out, size_t cap) const;
 

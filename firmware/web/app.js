@@ -275,6 +275,7 @@
         <div class="ctl"><label for="flightRadius">Within<small>How far from home a plane can be.</small></label><select id="flightRadius"></select></div>
         <div class="ctl"><label for="flightRx">Your own receiver<small>Optional: an ADS-B receiver on your network, which the panel reads first. For tar1090 its address is enough, like 192.168.1.50. For PiAware or another receiver, give its aircraft.json address, like http://192.168.1.50/skyaware/data/aircraft.json.</small></label></div>
         <div class="flightrow"><input id="flightRx" autocomplete="off" spellcheck="false" placeholder="192.168.1.50" aria-label="Your own receiver"><button class="btn" id="flightRxSave">Save</button></div>
+        <p class="hint">Screens Flight Tracker shows in turn. At least one stays on.</p><div class="ctl"><label>Plane card<small>One plane: its flight, route, height and picture.</small></label><button class="sw" id="flyPg0" aria-label="Plane card page"></button></div><div class="ctl"><label>Nearby list<small>The planes around home.</small></label><button class="sw" id="flyPg1" aria-label="Nearby list page"></button></div><div class="ctl"><label>Radar map<small>The planes on a map, beside the card. Only on panels 256 wide or a 128 by 128 full screen.</small></label><button class="sw" id="flyPg2" aria-label="Radar map page"></button></div>
         <p class="hint" id="flightNow" role="status"></p>
         <figure class="flightphoto" id="flightPhoto" hidden><a id="flightPhotoLink" target="_blank" rel="noopener"><img id="flightPhotoImg" alt=""></a><figcaption><span id="flightPhotoOf"></span> <a id="flightPhotoBy" target="_blank" rel="noopener"></a></figcaption></figure>
       </details>
@@ -288,6 +289,7 @@
         <div class="ctl" id="wxHomeRow" hidden><label>Home<small id="wxHome"></small></label><button class="btn" id="wxClear">Clear</button></div>
         <div class="ctl" id="wxMarks" hidden><label>Radar map<small id="wxMarksSay"></small><small>Map landmarks from <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> and <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)</small></label><button class="btn" id="wxMarksGo">Add landmarks</button></div>
         <div class="ctl"><label>Weather warnings in the ticker<small>The National Weather Service's warnings and watches for home lead the ticker on any display. While this is on, the panel checks for them every 5 minutes.</small></label><button class="sw" id="wxTicker" aria-label="Weather warnings in the ticker"></button></div>
+        <p class="hint">Pages Weather shows in turn. At least one stays on.</p><div class="ctl"><label>Alerts<small>Warnings and watches, while one is out.</small></label><button class="sw" id="wxPg0" aria-label="Alerts page"></button></div><div class="ctl"><label>Now<small>The weather right now.</small></label><button class="sw" id="wxPg1" aria-label="Now page"></button></div><div class="ctl"><label>Hourly<small>The next few hours.</small></label><button class="sw" id="wxPg2" aria-label="Hourly page"></button></div><div class="ctl"><label>Daily<small>The next few days.</small></label><button class="sw" id="wxPg3" aria-label="Daily page"></button></div><div class="ctl"><label>Radar<small>Rain and snow around home, moving.</small></label><button class="sw" id="wxPg4" aria-label="Radar page"></button></div><div class="ctl"><label>Air quality<small>The air quality index.</small></label><button class="sw" id="wxPg5" aria-label="Air quality page"></button></div>
         <p class="hint" id="wxNow" role="status"></p>
       </details>
       <details class="card" id="favCard">
@@ -593,6 +595,7 @@
     watch: (v) => v === "1", watchstay: Number, watchmine: (v) => v === "1",
     split: Number, splitteam: (v) => (v && v !== "none" ? ref(v) : {}), display: Number, full: (v) => v === "1",
     flyhome: String, flyplace: String, flyradius: String, flyreceiver: String, wxticker: (v) => v === "1",
+    wxhide: Number, flyhide: Number,
     live: (v) => v.split(",").filter(Boolean),
     team: (v) => ref(v),
     favs: (v) => v.split(",").filter(Boolean).map(ref),
@@ -3264,12 +3267,37 @@
     $("#flightPhotoOf").textContent = label;
     fig.hidden = false;
   };
+  // Page switches: a bit per page hidden
+  const pageSwitches = (prefix, n, key, hidden) => {
+    for (let i = 0; i < n; i++) {
+      const b = $("#" + prefix + i);
+      b.setAttribute("role", "switch");
+      b.onclick = () => {
+        const h = hidden() ^ (1 << i);
+        if (h !== (1 << n) - 1) setGD({ [key]: h });
+      };
+    }
+    return () => {
+      const h = hidden();
+      const on = n - [...Array(n).keys()].filter((i) => h & (1 << i)).length;
+      for (let i = 0; i < n; i++) {
+        const b = $("#" + prefix + i), lit = !(h & (1 << i));
+        setOn(b, lit, "aria-checked");
+        b.disabled = lit && on === 1;
+      }
+    };
+  };
+  const renderWxPages = pageSwitches("wxPg", 6, "wxhide",
+    () => (S && S.wxhide !== undefined ? S.wxhide : Number(S && S.weather && S.weather.hide) || 0));
+  const renderFlyPages = pageSwitches("flyPg", 3, "flyhide",
+    () => (S && S.flyhide !== undefined ? S.flyhide : Number(S && S.flights && S.flights.hide) || 0));
   let flightRadii = "";
   const renderFlights = () => {
     const card = $("#flightCard");
     card.hidden = !S || !S.flights || !((S.displays || []).some((d) => d.id === FLIGHTS_ID));
     if (card.hidden) return;
     const f = flightNow();
+    renderFlyPages();
     const where = f.home ? (f.place ? f.place + " (" + f.home.replace(",", ", ") + ")" : f.home.replace(",", ", ")) : "";
     $("#flightSum").textContent = f.home ? f.place || f.home.replace(",", ", ") : "No location yet";
     $("#flightHomeRow").hidden = !f.home;
@@ -3334,6 +3362,7 @@
     $("#wxHome").textContent = f.home ? (f.place ? f.place + " (" + coords + ")" : coords) : "";
     renderMarks("wx", f.home);
     setOn($("#wxTicker"), wxTickerOn(), "aria-checked");
+    renderWxPages();
     const shown = S.display_now === "weather" || S.split_now === "weather";
     const mine = (S.displays || []).find((d) => d.id === WX_ID);
     const chosen = S.display === WX_ID || (mine && S.split === mine.split);

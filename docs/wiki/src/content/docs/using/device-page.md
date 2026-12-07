@@ -219,6 +219,10 @@ The **Flight Tracker** card comes after the Panel card. It sets up the [Flight T
 | **Within** | How far from home a plane can be: 5, 10, 15, 25, 50 or 100 miles in the US and UK time zones, or 5, 10, 25, 50, 100 or 150 km elsewhere. A new panel starts at 10 miles. |
 | **Your own receiver** | Optional: an ADS-B receiver on your network, then **Save**. For tar1090 its address is enough, like **192.168.1.50**; for PiAware or another receiver, its aircraft.json address, like `http://192.168.1.50/skyaware/data/aircraft.json`. Save it empty to stop using it. See [Your own receiver](/using/flights/#your-own-receiver). |
 
+:::note[Coming in the next release]
+Under **Your own receiver**, a switch for each screen the Flight Tracker shows in turn: **Plane card**, **Nearby list** and **Radar map**, all on to start. Turn one off and the panel leaves it out; with one screen left, that screen stays up. At least one stays on: the last one's switch can't be turned off. See [Choose the screens](/using/flights/#choose-the-screens).
+:::
+
 The line at the bottom says what the panel is doing: **Looking for planes.**, how many planes are nearby and where they came from, like **12 planes nearby, from Flightradar24.**, or **Can't reach the flight data right now.** While the Flight Tracker is off the panel it says it isn't reading planes, rather than an old count. Until you choose the Flight Tracker, it says to choose it under **Showing**; when you have and the night hours' clock is up instead, it says so.
 
 If a place can't be found, the card says so: try a town and state, or a ZIP code. If the place search can't be reached, type the latitude and longitude instead.
@@ -236,6 +240,10 @@ The **Weather** card comes after the Flight Tracker card, when the panel has [We
 | **Home location** | The same search as the Flight Tracker card's, for the same home: type a town, a ZIP or postal code, or a latitude and longitude, then tap **Find** or press Enter, and tap the right place. |
 | **Home** | The spot the panel has, with **Clear** to remove it, from the Flight Tracker too. |
 | **Weather warnings in the ticker** | Off to start. On, the National Weather Service's warnings and watches for a home in the US lead the main board's ticker whatever it shows, and the panel checks for them every 5 minutes. See [Warnings in the ticker](/using/weather/#warnings-in-the-ticker). |
+
+:::note[Coming in the next release]
+Under it, a switch for each page Weather shows in turn: **Alerts**, **Now**, **Hourly**, **Daily**, **Radar** and **Air quality**, all on to start. Turn one off and the panel leaves it out. At least one stays on: the last one's switch can't be turned off. See [Choose the pages](/using/weather/#choose-the-pages).
+:::
 
 The line at the bottom says what the panel has: **Looking up the weather.**, the weather now and where it came from, like **31°F, Cloudy, from Open-Meteo.**, with any alert and the air quality, or **Can't reach the weather right now.** While Weather is off the panel it says it isn't reading the weather. Until you choose Weather, it says to choose it under **Showing**; when you have and the night hours' clock is up instead, it says so.
 

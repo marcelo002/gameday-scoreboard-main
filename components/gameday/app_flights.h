@@ -10,12 +10,14 @@
 namespace flights {
 
 // Its set keys, nullptr-ended; tests/web/mock_device.py reads this list.
-constexpr const char *kFlightSetKeys[] = {"flyhome", "flyplace", "flyradius", "flyreceiver", nullptr};
+constexpr const char *kFlightSetKeys[] = {"flyhome", "flyplace", "flyradius", "flyreceiver", "flyhide", nullptr};
 
 static const int32_t kNoCoord = INT32_MIN;
 static const uint16_t kRadiusDefault = 10;
 static const size_t kPlaceMax = 47;
 static const size_t kReceiverMax = 95;
+// Screens left out, Prefs::hide's bits; all refused.
+static const uint8_t kHideCard = 1, kHideList = 2, kHideRadar = 4, kHideAll = 7;
 
 // Saved as it is: a new size resets it.
 struct Prefs {
@@ -26,7 +28,8 @@ struct Prefs {
   uint8_t spare0{0};
   char place[kPlaceMax + 1]{};
   char receiver[kReceiverMax + 1]{};
-  uint8_t spare[8]{};
+  uint8_t hide{0};  // kHide bits
+  uint8_t spare[7]{};
 } __attribute__((packed));
 static_assert(sizeof(Prefs) == 164, "Prefs is saved as it is: a new size resets the Flight Tracker's settings");
 
