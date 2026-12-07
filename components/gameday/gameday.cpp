@@ -934,8 +934,7 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
     bool missing = !e.sched.valid || e.stale;
     uint32_t age = now - e.fetched_ms;
     // The summary came on: its first results read
-    const bool last = this->summary_wanted_() && e.last_ms == 0 && ::espn::from_espn(e.team->league) &&
-                      ::espn::league_info(e.team->league) != nullptr && ::espn::league_info(e.team->league)->season_list;
+    const bool last = e.last_ms == 0 && this->last_wanted_(e, tnow);
     if ((missing && (e.fetched_ms == 0 || age >= RETRY_INTERVAL)) || (!missing && age >= SCHEDULE_INTERVAL) || last) {
       refresh = (int) i;
       break;
@@ -1003,9 +1002,7 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   if (refresh >= 0)
     e.fetched_ms = now == 0 ? 1 : now;
   // The teams summary's last result, ESPN's season list only
-  const ::espn::LeagueInfo *li = ::espn::league_info(e.team->league);
-  if (refresh >= 0 && this->summary_wanted_() && li != nullptr && li->season_list &&
-      ::espn::from_espn(e.team->league) && (e.last_ms == 0 || now - e.last_ms >= SCHEDULE_INTERVAL)) {
+  if (refresh >= 0 && this->last_wanted_(e, tnow) && (e.last_ms == 0 || now - e.last_ms >= SCHEDULE_INTERVAL)) {
     j.need_last = true;
     e.last_ms = now | 1;
   }
@@ -1782,7 +1779,7 @@ void GamedayComponent::loop() {
         deadline = WORKER_DEADLINE / 2 * 3;
       // The summary's results read
       if (this->job_.need_last)
-        deadline += WORKER_DEADLINE;
+        deadline += WORKER_DEADLINE / 2 * ::espn::kLastDays;
       // A leaderboard: the header, and at most two calendar reads after it.
       if (this->job_.need_board)
         deadline = WORKER_DEADLINE / 2 * 3;
@@ -2679,6 +2676,17 @@ bool GamedayComponent::summary_wanted_() const {
          (show == (uint8_t) ::espn::IdleShow::ROTATE || show == (uint8_t) ::espn::IdleShow::TEAMS);
 }
 
+// An ESPN favorite with a game to come.
+bool GamedayComponent::last_wanted_(const FavEntry &e, int64_t now) const {
+  if (!this->summary_wanted_() || e.team == nullptr || !::espn::from_espn(e.team->league) ||
+      ::espn::is_leaderboard(e.team->league))
+    return false;
+  const int64_t horizon = ::espn::season_horizon(::espn::league_sport(e.team->league));
+  return ::espn::team_card_due(e.game.valid, e.game.state, e.game.kickoff_epoch, now, horizon) ||
+         (e.sched.valid && !e.sched.next_final &&
+          ::espn::team_card_due(true, GameState::PRE, e.sched.kickoff_epoch, now, horizon));
+}
+
 std::vector<int> GamedayComponent::summary_teams_(int64_t now) const {
   std::vector<int> out;
   if (!this->summary_wanted_() || now <= 0)
@@ -2712,6 +2720,7 @@ bool GamedayComponent::teams_fields_(UpdateFields &f) {
   const std::string &color = g.valid && !g.team_color.empty() ? g.team_color : e.sched.team_color;
   c.color = ::espn::clock_color(true, ::espn::parse_color(color));
   c.record = panel_text(!e.sched.team_record.empty() ? e.sched.team_record : g.team_record);
+  c.place = panel_text(e.sched.place);
   c.last = e.last;
   c.last.opp_abbr = panel_text(c.last.opp_abbr);
   if (g.valid && g.state != GameState::POST) {
@@ -2735,27 +2744,49 @@ bool GamedayComponent::teams_fields_(UpdateFields &f) {
   }
   ::espn::AppFrame fr;
   const int w = this->board_px_(), h = this->board_h_();
-  ::espn::team_summary_frame(c, this->idle_team_page_, this->idle_team_pages_, when, w, h, fr, summary_logo_url);
+  ::espn::team_summary_frame(c, when, w, h, fr, summary_logo_url);
   f.game_state = "APP";
   this->frame_fields_(fr, nullptr, ::espn::Display::GAMEDAY, w, h, f, LogoCache::MAIN,
                       (int64_t) this->time_->timestamp_now());
   return f.board;
 }
 
-// The schedule's latest final, for the summary.
-bool GamedayComponent::fetch_last_(const ::espn::Team *team, ::espn::LastResult &out) {
-  const std::string url = ::espn::results_url(team->league, team->espn_id);
-  ESP_LOGD(TAG, "Fetching last result: %s", url.c_str());
-  auto container = this->open_(url);
-  if (container == nullptr)
-    return false;
-  ContainerReader reader(container, this->espn_bytes_);
-  const bool ok = ::espn::parse_last_result(reader, team->espn_id, out);
-  container->end();
-  ESP_LOGI(TAG, "Last result for %s: %s (%u bytes)", team->abbr,
-           out.valid ? (std::string(1, out.result) + " " + std::to_string(out.us) + "-" + std::to_string(out.them)).c_str()
-                     : "none",
-           (unsigned) reader.total());
+// The latest final: the season list, else the past week's scoreboards.
+bool GamedayComponent::fetch_last_(const ::espn::Team *team, uint32_t group, ::espn::LastResult &out) {
+  const ::espn::LeagueInfo *info = ::espn::league_info(team->league);
+  bool ok = false;
+  if (info != nullptr && info->season_list) {
+    const std::string url = ::espn::results_url(team->league, team->espn_id);
+    ESP_LOGD(TAG, "Fetching last result: %s", url.c_str());
+    auto container = this->open_(url);
+    if (container == nullptr)
+      return false;
+    ContainerReader reader(container, this->espn_bytes_);
+    ok = ::espn::parse_last_result(reader, team->espn_id, out);
+    container->end();
+  } else {
+    // Season list too big: newest day first
+    const int64_t now = (int64_t) this->time_->timestamp_now();
+    for (int d = 0; d < ::espn::kLastDays && this->job_.fits(true); d++) {
+      const std::string url = ::espn::team_day_url(team->league, group, now - (int64_t) d * 86400);
+      ESP_LOGD(TAG, "Looking back: %s", url.c_str());
+      auto container = this->open_(url);
+      if (container == nullptr)
+        return ok;
+      ContainerReader reader(container, this->espn_bytes_);
+      std::vector<::espn::LiveGame> live;
+      std::vector<::espn::Final> finals;
+      const bool read = ::espn::parse_live_games(reader, live, nullptr, &finals);
+      container->end();
+      if (!read)
+        return ok;
+      ok = true;
+      if (::espn::last_from_finals(finals, team->espn_id, out))
+        break;
+    }
+  }
+  if (out.valid)
+    ESP_LOGI(TAG, "Last result for %s: %c %d-%d %s", team->abbr, out.result, out.us, out.them, out.opp_abbr.c_str());
   return ok;
 }
 
@@ -4495,7 +4526,7 @@ void GamedayComponent::run_job_() {
     if (!j.schedule_ok)
       return;
     if (j.need_last && j.fits(true))
-      j.last_ok = this->fetch_last_(j.team, j.last);
+      j.last_ok = this->fetch_last_(j.team, s.group, j.last);
     if (last_final.valid &&
         ::espn::want_today_final(j.today_since, true,
                                  ::espn::day_order(last_final.kickoff_epoch, last_final.time_tbd), j.today_have)) {
