@@ -199,7 +199,7 @@ void test_league() {
   // League masks are 32 bits wide.
   HCHECK_EQ((int) League::AHL, 14);
   HCHECK_EQ((int) League::ECHL, 15);
-  HCHECK_EQ(kLeagueCount, (size_t) 17);
+  HCHECK_EQ(kLeagueCount, (size_t) 18);
   HCHECK_EQ(recap_bit((uint8_t) League::ECHL), (uint32_t) 0x8000);
   HCHECK_EQ(recap_bit((uint8_t) League::BUND), (uint32_t) 0x10000);
   HCHECK_EQ(recap_bit(32), (uint32_t) 0);

@@ -21,7 +21,7 @@ enum class IdleShow : uint8_t {
   LOGO = 5,
   WEATHER = 6,
   FLIGHTS = 7,
-  ROTATE = 8,  // Weather, flights and teams in turn
+  ROTATE = 8,  // Rotating: the picked pages in turn
   TEAMS = 9    // Favorite teams summary
 };
 constexpr int kIdleCount = 10;
@@ -31,6 +31,23 @@ inline bool idle_shows_app(uint8_t show) {
   return show == (uint8_t) IdleShow::WEATHER || show == (uint8_t) IdleShow::FLIGHTS ||
          show == (uint8_t) IdleShow::ROTATE || show == (uint8_t) IdleShow::TEAMS;
 }
+
+// Rotating's pages, in the order they take turns.
+constexpr uint8_t kRotWeather = 1;
+constexpr uint8_t kRotFlights = 2;
+constexpr uint8_t kRotTeams = 4;
+constexpr uint8_t kRotClock = 8;
+constexpr uint8_t kRotScores = 16;
+constexpr uint8_t kRotLogo = 32;
+constexpr uint8_t kRotAll = 63;
+constexpr uint8_t kRotDefault = kRotWeather | kRotFlights | kRotTeams;
+// Saved with the top bit set; 0 is the default.
+constexpr uint8_t kRotSaved = 0x80;
+inline uint8_t idle_rot_pages(uint8_t saved) {
+  const uint8_t m = saved & kRotAll;
+  return (saved & kRotSaved) && m != 0 ? m : kRotDefault;
+}
+inline uint8_t idle_rot_byte(uint8_t pages) { return (uint8_t) (kRotSaved | (pages & kRotAll)); }
 
 // Minutes per page in turn; saved 0 is the default.
 constexpr int kIdleTurnDefault = 2;

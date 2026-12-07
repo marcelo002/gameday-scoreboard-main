@@ -34,7 +34,7 @@ constexpr const char *kSetKeys[] = {"follow",    "team",       "mode",      "rot
                                     "beta",      "alerts",     "alertfav",
                                     "anim",      "watch",     "watchstay",  "watchmine", "standing", "clocksize",  "textsize",
                                     "sportview", "idle",      "idledim",    "night",     "nightstart", "nightend", "nightbri",
-                                    "nightdark", "idleturn",   "idlesoon",  "idleteam",
+                                    "nightdark", "idleturn",   "idlesoon",  "idleteam",  "idlepages",
                                     "betdel",    "bet",        "propdel",   "prop",     "playerdel",  "player",
                                     "display",   "splitteam",  "split",     "full",     "areadetail"};
 
@@ -276,6 +276,7 @@ enum class SetKind : uint8_t {
   IDLE_TURN,    // value, minutes per idle page in turn
   IDLE_SOON,    // value, minutes before a game; 0 never
   IDLE_TEAM,    // value, seconds per team summary page
+  IDLE_PAGES,   // value, Rotating's pages (kRot* bits)
   BET,          // slot (0 first empty), bet: a manual bet
   BET_DEL,      // slot: empties it
   PROP,         // slot (0 first empty), prop: a player prop bet
@@ -687,6 +688,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.value = read_int(v);
     op.value = op.value < kTeamPageMin ? kTeamPageMin : op.value > kTeamPageMax ? kTeamPageMax : op.value;
     return true;
+  }
+  if (k == "idlepages") {
+    // At least one page; unknown bits refused.
+    op.kind = SetKind::IDLE_PAGES;
+    op.value = read_int(v);
+    return op.value >= 1 && op.value <= kRotAll;
   }
   if (k == "idlesoon") {
     op.kind = SetKind::IDLE_SOON;

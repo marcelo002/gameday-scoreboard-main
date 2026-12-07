@@ -479,6 +479,53 @@ void test_team_summary() {
   ACHECK(pick(t, 5, 0).team == -1 && pick(t, 5, 0).app == Display::GAMEDAY);
   // Weather alone ignores teams.
   ACHECK(pick((uint8_t) IdleShow::WEATHER, 3240, 3).app == Display::WEATHER);
+  // Rotating's picked pages: flights, clock, scores and logo.
+  auto rot = [&](uint8_t pages, int64_t now, bool empty = false) {
+    return idle_pick(r, both, true, empty, now, 120, 2, 20, pages);
+  };
+  const uint8_t fcsl = kRotFlights | kRotClock | kRotScores | kRotLogo;
+  ACHECK(rot(fcsl, 0).app == Display::FLIGHTS);
+  ACHECK(rot(fcsl, 120).view == IdleView::CLOCK && rot(fcsl, 120).app == Display::GAMEDAY);
+  ACHECK(rot(fcsl, 240).view == IdleView::SCORES && rot(fcsl, 360).view == IdleView::LOGO);
+  ACHECK(rot(fcsl, 480).app == Display::FLIGHTS && rot(fcsl, 480).team == -1);
+  // Empty sky without weather keeps the flights.
+  ACHECK(rot(fcsl, 0, true).app == Display::FLIGHTS);
+  // Teams and the clock: 2 teams at 20 s, then 120 s.
+  ACHECK(rot(kRotTeams | kRotClock, 25).team == 1 && rot(kRotTeams | kRotClock, 40).view == IdleView::CLOCK);
+  ACHECK(rot(kRotTeams | kRotClock, 160).team == 0);
+  // Teams unpicked: no team pages.
+  ACHECK(rot(kRotWeather, 3000).app == Display::WEATHER && rot(kRotWeather, 3000).team == -1);
+  ACHECK(idle_rot_pages(0) == kRotDefault && idle_rot_pages(idle_rot_byte(9)) == 9);
+  ACHECK(idle_rot_pages(kRotSaved) == kRotDefault && idle_rot_pages(9) == kRotDefault);
+
+  // Bayern in the Bundesliga and the Champions League: one page.
+  const uint8_t bund = (uint8_t) League::BUND, ucl = (uint8_t) League::UCL;
+  ACHECK(same_club(bund, 132, ucl, 132) && same_club((uint8_t) League::EPL, 359, ucl, 359));
+  ACHECK(!same_club(bund, 132, bund, 132) && !same_club(bund, 132, ucl, 124));
+  ACHECK(!same_club((uint8_t) League::NFL, 132, ucl, 132));
+  ACHECK(club_page_first(bund, ucl) && !club_page_first(ucl, bund));
+  TeamCard league_card, cup_card;
+  league_card.place = "1st BUND";
+  league_card.kickoff = 2000;
+  league_card.next_opp = "BMG";
+  league_card.last.valid = true;
+  league_card.last.epoch = 900;
+  league_card.last.opp_abbr = "SGE";
+  cup_card.place = "3rd UCL";
+  cup_card.kickoff = 1500;
+  cup_card.next_opp = "RMA";
+  cup_card.next_side = true;
+  cup_card.last.valid = true;
+  cup_card.last.epoch = 1000;
+  cup_card.last.opp_abbr = "PSG";
+  merge_card(league_card, cup_card);
+  ACHECK(league_card.next_opp == "RMA" && league_card.kickoff == 1500 && league_card.next_side);
+  ACHECK(league_card.last.opp_abbr == "PSG" && league_card.place == "1st BUND");
+  // A later cup game leaves the sooner one.
+  cup_card.kickoff = 3000;
+  cup_card.next_opp = "INT";
+  merge_card(league_card, cup_card);
+  ACHECK(league_card.next_opp == "RMA");
   ACHECK(team_page_seconds(0) == kTeamPageDefault && team_page_seconds(1) == kTeamPageMin &&
          team_page_seconds(200) == kTeamPageMax && team_page_seconds(30) == 30);
 

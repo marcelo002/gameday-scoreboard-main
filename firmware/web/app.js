@@ -62,6 +62,7 @@
     mls: { prefix: "MLS", tab: "MLS", name: "MLS", path: "soccer/usa.1", logo: "soccer", byId: true, scan: "" },
     epl: { prefix: "EPL", tab: "EPL", name: "Premier League", path: "soccer/eng.1", logo: "soccer", byId: true, scan: "" },
     bund: { prefix: "BUND", tab: "BUND", name: "Bundesliga", path: "soccer/ger.1", logo: "soccer", byId: true, scan: "" },
+    ucl: { prefix: "UCL", tab: "UCL", name: "Champions League", path: "soccer/uefa.champions", logo: "soccer", byId: true, scan: "" },
     nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "" },
     wnba: { prefix: "WNBA", tab: "WNBA", name: "WNBA", path: "basketball/wnba", logo: "wnba", byId: false, scan: "" },
     mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", college: true },
@@ -186,9 +187,10 @@
             <div class="ctl"><label for="idle">Idle display<small id="idleHint"></small></label><select id="idle">
               <option value="0">Next game</option><option value="1">Clock</option><option value="2">Scores</option>
               <option value="3">My team today</option><option value="4">Off or dim</option><option value="5">Team logo</option>
-              <option value="6">Weather</option><option value="7">Flight Tracker</option><option value="8">Weather, flights and teams</option><option value="9">My teams</option>
+              <option value="6">Weather</option><option value="7">Flight Tracker</option><option value="8">Rotating</option><option value="9">My teams</option>
             </select></div>
-            <div class="ctl" id="idleTurnRow" hidden><label for="idleturn">Weather and flights each for</label><select id="idleturn" aria-label="Weather and flights each for"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>
+            <div id="idlePagesRow" hidden><p class="hint">Pages Rotating shows in turn. At least one stays on.</p><div class="ctl"><label>Weather<small>The weather at home.</small></label><button class="sw" id="rotPg0" aria-label="Weather in Rotating"></button></div><div class="ctl"><label>Flight Tracker<small>The planes near home.</small></label><button class="sw" id="rotPg1" aria-label="Flight Tracker in Rotating"></button></div><div class="ctl"><label>My teams<small>A page for each favorite team.</small></label><button class="sw" id="rotPg2" aria-label="My teams in Rotating"></button></div><div class="ctl"><label>Clock<small>The time and date.</small></label><button class="sw" id="rotPg3" aria-label="Clock in Rotating"></button></div><div class="ctl"><label>Recent scores<small>The latest finals.</small></label><button class="sw" id="rotPg4" aria-label="Recent scores in Rotating"></button></div><div class="ctl"><label>Team logo<small>Your team's logo and next game.</small></label><button class="sw" id="rotPg5" aria-label="Team logo in Rotating"></button></div></div>
+            <div class="ctl" id="idleTurnRow" hidden><label for="idleturn">Each page for<small>My teams uses Each team for.</small></label><select id="idleturn" aria-label="Each page for"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>
             <div class="ctl" id="idleTeamRow" hidden><label for="idleteam">Each team for<small>Each favorite with a game to come gets a page.</small></label><select id="idleteam" aria-label="Each team for"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option></select></div>
             <div class="ctl" id="idleSoonRow" hidden><label for="idlesoon">Next game back<small>The board returns this long before a game you follow starts.</small></label><select id="idlesoon" aria-label="Next game back"><option value="0">At the start</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option></select></div>
             <p class="hint" id="idleHome" hidden>Set a home on the Flight Tracker card first. Until then the panel shows the clock.</p>
@@ -1105,7 +1107,7 @@
     "Your team's logo, big, in its colors, with its name and its next game or last result. In Favorite teams, the one playing next.",
     "The weather at home: now, the next hours and days, the radar and any alerts.",
     "The planes flying near home. With none nearby, the weather.",
-    "The weather, the planes near home and a page for each favorite team in turn, skipping the planes when none are nearby.",
+    "The pages you pick below in turn, skipping the planes when none are nearby.",
     "A page for each favorite team with a game to come: its logo, record, last result and next game. Needs Favorite teams.",
   ];
   const idleSelect = $("#idle");
@@ -1114,6 +1116,15 @@
   idleTurn.onchange = () => setGD({ idleturn: idleTurn.value });
   const idleSoon = $("#idlesoon");
   idleSoon.onchange = () => setGD({ idlesoon: idleSoon.value });
+  const rotPages = () => (S && S.idlepages !== undefined ? Number(S.idlepages) : 7);
+  for (let i = 0; i < 6; i++) {
+    const b = $("#rotPg" + i);
+    b.setAttribute("role", "switch");
+    b.onclick = () => {
+      const m = rotPages() ^ (1 << i);
+      if (m) setGD({ idlepages: m });
+    };
+  }
   const idleTeam = $("#idleteam");
   idleTeam.onchange = () => setGD({ idleteam: idleTeam.value });
   const idleDim = $("#idledim");
@@ -1137,10 +1148,19 @@
     $("#idleDimRow").hidden = show !== 4;
     // Firmware without the choices leaves these out.
     const app = show >= 6 && show <= 9;
-    $("#idleTurnRow").hidden = show !== 8 || S.idleturn === undefined;
-    $("#idleTeamRow").hidden = (show !== 8 && show !== 9) || S.idleteam === undefined;
+    const rot = rotPages();
+    $("#idlePagesRow").hidden = show !== 8 || S.idlepages === undefined;
+    for (let i = 0; i < 6; i++) {
+      const b = $("#rotPg" + i), lit = !!(rot & (1 << i));
+      setOn(b, lit, "aria-checked");
+      b.disabled = lit && (rot & (rot - 1)) === 0;
+    }
+    // Older firmware: weather, flights and teams only.
+    const rotTurn = S.idlepages === undefined || (rot & ~4) !== 0;
+    $("#idleTurnRow").hidden = show !== 8 || S.idleturn === undefined || !rotTurn;
+    $("#idleTeamRow").hidden = (show !== 8 && show !== 9) || S.idleteam === undefined || (show === 8 && !(rot & 4));
     $("#idleSoonRow").hidden = !app || S.idlesoon === undefined;
-    $("#idleHome").hidden = !app || show === 9 || !S.flights || !!S.flights.home;
+    $("#idleHome").hidden = !app || show === 9 || (show === 8 && !(rot & 3)) || !S.flights || !!S.flights.home;
     $("#nightDarkRow").hidden = S.nightdark === undefined;
     if (document.activeElement !== idleTurn && S.idleturn !== undefined) {
       const t = String(S.idleturn);
@@ -2812,7 +2832,7 @@
   // ---- the Flight Tracker card (components/gameday/app_flights.h) -----------
   const FLIGHTS_ID = 3;
   const FLIGHT_SOURCES = { fr24: "Flightradar24", adsbfi: "adsb.fi", adsblol: "adsb.lol", receiver: "your receiver" };
-  const FLIGHT_RADII = { imperial: [5, 10, 15, 25, 50, 100], metric: [5, 10, 25, 50, 100, 150] };
+  const FLIGHT_RADII = { imperial: [1, 2, 5, 10, 15, 25, 50, 100], metric: [2, 3, 5, 10, 25, 50, 100, 150] };
   const COORDS = /^\s*([+-]?\d{1,3}(?:\.\d*)?)\s*(?:,\s*|\s+)([+-]?\d{1,3}(?:\.\d*)?)\s*$/;
   // The panel's settings, or a post not shown yet
   const flightNow = () => {

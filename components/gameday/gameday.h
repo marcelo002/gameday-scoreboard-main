@@ -428,6 +428,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_night_bri(int level);
   void set_night_dark(bool on);
   void set_idle_turn(int minutes);
+  void set_idle_pages(int pages);
   void set_idle_soon(int minutes);
   void set_idle_team(int seconds);
   // The idle or night cap is darker than want.
@@ -616,7 +617,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t alerts_off;  // bit (Alert - 1) per type off
     uint8_t flags;
     uint8_t stay;         // tens of seconds; 0 = default minute
-    uint8_t spare[2];
+    uint8_t rot_pages;    // Rotating's pages, idle_rot_byte
+    uint8_t spare[1];
   } __attribute__((packed));
   static_assert(sizeof(Prefs9) == 8, "Prefs9 keeps its size, or every alert setting resets");
   static constexpr uint8_t ALERT9_FAV = 1;      // only games with the team or a favorite
@@ -1515,6 +1517,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::vector<int> summary_teams_(int64_t now) const;
   bool summary_wanted_() const;
   bool teams_fields_(UpdateFields &f);
+  ::espn::TeamCard team_card_(const FavEntry &e) const;
   bool fetch_last_(const ::espn::Team *team, uint32_t group, ::espn::LastResult &out);
   bool last_wanted_(const FavEntry &e, int64_t now) const;
   void frame_fields_(::espn::AppFrame &fr, ::espn::App *a, ::espn::Display d, int w, int h, UpdateFields &f,
