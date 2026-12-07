@@ -252,9 +252,13 @@ void load(Settings &s, JsonObjectConst o) {
                          std::to_string(f["radius"].as<int>()) + (const char *) (f["radius_unit"] | "mi"));
     if (f["receiver"].is<const char *>())
       flights::prefs_set(s.flights, "flyreceiver", f["receiver"].as<const char *>());
+    if (f["hide"].is<int>())
+      flights::prefs_set(s.flights, "flyhide", std::to_string(f["hide"].as<int>()));
   }
-  if (o["weather"].is<JsonObjectConst>())
+  if (o["weather"].is<JsonObjectConst>()) {
     s.weather.ticker = (uint8_t) (o["weather"]["ticker"] | 0);
+    s.weather.hide = (uint8_t) (o["weather"]["hide"] | 0);
+  }
   if (o["players"].is<JsonArrayConst>()) {
     for (auto &p : s.players)
       p = FavPlayer{};
@@ -504,6 +508,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   flights::prefs_state(s.flights, flights::units_for_zone(s.tz), doc["flights"].to<JsonObject>());
   // WeatherApp::state's settings: the switch and the units
   doc["weather"]["ticker"] = s.weather.ticker;
+  doc["weather"]["hide"] = s.weather.hide;
   doc["weather"]["units"] = wx::units_for_zone(s.tz).f ? "imperial" : "metric";
   JsonArray players = doc["players"].to<JsonArray>();
   for (const FavPlayer &p : s.players) {
@@ -565,7 +570,8 @@ void test_fixture_cases() {
         markets_set(s.markets, market_defaults(), p.first, p.second);
       else if (p.first == "wxticker" && (p.second == "0" || p.second == "1"))
         s.weather.ticker = p.second == "1";
-      else
+      else if (p.first == "wxhide")
+        wx::hide_from(p.second, s.weather.hide);      else
         flights::prefs_set(s.flights, p.first, p.second);
     }
     JsonDocument got;

@@ -144,12 +144,12 @@ COORDS_RE = re.compile(r"[ \t]*([+-]?)([0-9]{1,3})(?:\.([0-9]*))?(?:[ \t]*,[ \t]
 def flights_doc():
     """prefs_state(): the Flight Tracker's settings, as a fresh panel has them."""
     return {"home": "", "place": "", "radius": FLIGHT_LIMITS["kRadiusDefault"], "radius_unit": "mi",
-            "receiver": "", "units": "imperial"}
+            "receiver": "", "hide": 0, "units": "imperial"}
 
 
 def weather_doc():
     """WeatherApp::state()'s settings: the ticker switch (0 or 1) and the units."""
-    return {"ticker": 0, "units": "imperial"}
+    return {"ticker": 0, "hide": 0, "units": "imperial"}
 
 
 def parse_coords(v):
@@ -204,6 +204,9 @@ def flights_set_one(f, k, v):
         v = "" if v == "none" else v
         if len(v) <= FLIGHT_LIMITS["kReceiverMax"] and all(0x20 < ord(c) < 0x7F for c in v):
             f["receiver"] = v
+    elif k == "flyhide":
+        if v in ("0", "1", "2", "3", "4", "5", "6"):
+            f["hide"] = int(v)
 
 
 def set_keys():
@@ -1118,6 +1121,9 @@ def apply_set(kv):
             markets_set(k, v)
         elif k in FLIGHT_SET_KEYS:
             flights_set(k, v)
+        elif k == "wxhide":
+            if re.fullmatch(r"[0-9]{1,2}", v, re.ASCII) and int(v) < 63:
+                STATE.setdefault("weather", weather_doc())["hide"] = int(v)
         elif k in WEATHER_SET_KEYS:
             if v in ("0", "1"):
                 STATE.setdefault("weather", weather_doc())["ticker"] = int(v)

@@ -168,7 +168,28 @@ const char *const *WeatherApp::hosts() const {
   return kList;
 }
 
+bool hide_from(const std::string &v, uint8_t &out) {
+  if (v.empty() || v.size() > 2 || v.find_first_not_of("0123456789") != std::string::npos)
+    return false;
+  int n = 0;
+  for (char c : v)
+    n = n * 10 + (c - '0');
+  if (n >= kHideAll)
+    return false;
+  out = (uint8_t) n;
+  return true;
+}
+
 espn::AppSet WeatherApp::set(const std::string &key, const std::string &value) {
+  if (key == "wxhide") {
+    uint8_t v = 0;
+    if (!hide_from(value, v))
+      return espn::AppSet::REFUSED;
+    if (v == this->prefs_.hide)
+      return espn::AppSet::SAME;
+    this->prefs_.hide = v;
+    return espn::AppSet::CHANGED;
+  }
   if (key != "wxticker" || (value != "0" && value != "1"))
     return espn::AppSet::REFUSED;
   const uint8_t v = value == "1" ? 1 : 0;
@@ -244,6 +265,7 @@ void WeatherApp::state(JsonObject out, int64_t now) const {
   const bool home = espn::app_home(espn::app_slots(), lat, lon, &place);
   const Units u = units_for_zone(espn::app_env().tz);
   put_i(out, "ticker", this->prefs_.ticker != 0);
+  put_i(out, "hide", this->prefs_.hide);
   put_s(out, "units", u.f ? "imperial" : "metric");
   if (!home) {
     put_s(out, "status", "no_home");
@@ -318,12 +340,12 @@ int64_t WeatherApp::due_(Read r, int64_t now, bool on) const {
       return later(after(kAlertsS), this->host_[HOST_NWS].wait_until);
     case Read::RADAR: {
       const espn::F1Host &rv = this->host_[HOST_RAINVIEWER];
-      if (!on || (rv.backup() && now < rv.out_until))
+      if (!on || !this->shows(Page::RADAR) || (rv.backup() && now < rv.out_until))
         return kNever;
       return later(after(kRadarS), rv.wait_until);
     }
     case Read::AIR:
-      if (!on)
+      if (!on || !this->shows(Page::AIR))
         return kNever;
       return later(after(kAirS), this->host_[HOST_AIR].wait_until);
     default:
@@ -563,7 +585,7 @@ size_t WeatherApp::radar_urls(int64_t now, int w, int h, std::string *out, size_
 size_t WeatherApp::rotation(int64_t now, Page *out, size_t cap) const {
   size_t n = 0;
   auto add = [&](Page p) {
-    if (n < cap)
+    if (n < cap && this->shows(p))
       out[n++] = p;
   };
   if (!this->fresh_(Read::FORECAST, now))
