@@ -11,6 +11,10 @@ MLS and Premier League matches share one board. This page describes a 128x64 dis
 
 The panel follows your club into its cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup. Whichever game comes first, league or cup, is the one on the board. A cup game's ticker names its stage, like "UEFA Champions League, League Phase".
 
+:::note[Coming in the next release]
+Bundesliga matches use this same board. Pick a club from the **BUND** tab. Bundesliga clubs are followed into the Champions League, Europa League and Conference League like Premier League clubs, and a club's place in the table shows as "2nd BUND".
+:::
+
 ## Before the match
 
 The next-game card shows both logos, your club on the left, with each club's record under its logo as wins, draws and losses. A record too long to fit there shows as points instead, like "52 pts". The ticker carries:

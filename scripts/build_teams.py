@@ -81,7 +81,7 @@ HT_LOGO_MAX = 120 * 1024
 
 # Fewest teams a fresh list may have before the run is treated as a bad read.
 MIN_TEAMS = {"NFL": 32, "NCAA": 120, "MLB": 30, "NBA": 30, "NHL": 32, "WNBA": 13, "MLS": 29, "EPL": 20, "MCBB": 350,
-             "PGA": 1, "LPGA": 1, "F1": 1, "NASCAR": 1, "MILB": 120, "AHL": 30, "ECHL": 25}
+             "PGA": 1, "LPGA": 1, "F1": 1, "NASCAR": 1, "MILB": 120, "AHL": 30, "ECHL": 25, "BUND": 18}
 
 # A golf tour is followed like a team: one row, ESPN's league id as the id.
 # ESPN calls the LPGA "Ladies Pro Golf Association"; the panel says "LPGA Tour".

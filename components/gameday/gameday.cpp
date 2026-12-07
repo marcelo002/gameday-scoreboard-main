@@ -385,6 +385,10 @@ void GamedayComponent::setup() {
       this->prefs7_.flags |= FAV7_TODAY;
     this->pref7_.save(&this->prefs7_);  // same reason as Prefs4 above
   }
+  // Live mode leagues past the 16 Prefs7 holds; none on older panels.
+  this->live_hi_pref_ = global_preferences->make_preference<uint16_t>(fnv1_hash("gameday_live_hi_v1"));
+  if (!this->live_hi_pref_.load(&this->live_hi_))
+    this->live_hi_ = 0;
   this->pref8_ = global_preferences->make_preference<Prefs8>(fnv1_hash("gameday_prefs8_v1"));
   if (!this->pref8_.load(&this->prefs8_)) {
     // Firmware before this had one switch for every sport: start baseball
@@ -750,12 +754,14 @@ void GamedayComponent::set_today_only(bool on) {
 
 void GamedayComponent::set_live_leagues(const std::string &keys) { this->set_live_mask_(::espn::live_mask_from_keys(keys)); }
 
-void GamedayComponent::set_live_mask_(uint16_t mask) {
-  if (mask == this->prefs7_.live_mask)
+void GamedayComponent::set_live_mask_(uint32_t mask) {
+  if (mask == this->live_mask_())
     return;
   std::vector<League> before = this->live_leagues_();
-  this->prefs7_.live_mask = mask;
+  this->prefs7_.live_mask = (uint16_t) mask;
   this->pref7_.save(&this->prefs7_);
+  this->live_hi_ = (uint16_t) (mask >> 16);
+  this->live_hi_pref_.save(&this->live_hi_);
   this->follow_ = ::espn::FollowPin{};  // other leagues: back to switching games
   this->scan_due_now_();  // the idle display's scores read these leagues too
   if (!this->live_leagues_changed_(before))
@@ -767,7 +773,7 @@ std::vector<League> GamedayComponent::live_leagues_() const {
   for (uint8_t i = 0; i < FAV_MAX; i++)
     if (this->fav_id_(i) != 0)
       fav_leagues.push_back(this->fav_league_(i));
-  return ::espn::live_leagues(this->prefs7_.live_mask, this->prefs_.league, fav_leagues);
+  return ::espn::live_leagues(this->live_mask_(), this->prefs_.league, fav_leagues);
 }
 
 void GamedayComponent::set_collision_alternate(bool alternate) {
@@ -2621,7 +2627,7 @@ std::vector<League> GamedayComponent::side_leagues_() const {
     if (this->fav_id_(i) != 0)
       fav_leagues.push_back(this->fav_league_(i));
   const uint8_t team = this->current_team_() != nullptr ? this->prefs_.league : 0xFF;
-  return ::espn::live_leagues(this->prefs7_.live_mask, team, fav_leagues, false);
+  return ::espn::live_leagues(this->live_mask_(), team, fav_leagues, false);
 }
 
 bool GamedayComponent::idle_update_() {
@@ -4906,7 +4912,7 @@ uint32_t GamedayComponent::watch_key_() const {
   uint32_t h = 2166136261u;
   auto mix = [&h](uint32_t v) { h = (h ^ v) * 16777619u; };
   mix(this->effective_mode_());
-  mix(this->prefs7_.live_mask);
+  mix(this->live_mask_());
   mix(this->prefs_.league);
   mix(this->prefs_.team_id);
   mix(this->alerts_favorites_only());
@@ -7243,7 +7249,7 @@ std::string GamedayComponent::racing_dates_(int64_t start, int64_t end) const {
 // (recap.h, espn_day).
 bool GamedayComponent::recap_job_(Job &j, int64_t tnow) {
   const uint8_t done = ::espn::kRecapMaxDays + 1;
-  const uint16_t leagues = this->recap_leagues_();
+  const uint32_t leagues = this->recap_leagues_();
   // A failing host's days wait; others go on.
   auto held = [this](uint8_t i) {
     ::espn::Source s = ::espn::league_source((League) i);
@@ -7361,7 +7367,7 @@ bool GamedayComponent::recap_day_(Job &j) {
 
 // A scan's finals and games to come go in as today's (recap.h).
 void GamedayComponent::recap_absorb_(const Job &j, int64_t tnow) {
-  uint16_t scanned = 0;
+  uint32_t scanned = 0;
   for (League l : j.scan_leagues)
     scanned |= ::espn::recap_bit((uint8_t) l);
   ::espn::recap_absorb(this->recap_days_, j.finals, j.pending, tnow, scanned);
@@ -7377,7 +7383,7 @@ int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup) const {
   int64_t tnow = (int64_t) this->time_->timestamp_now();
   int64_t best = this->recap_scan_next_ > tnow ? this->recap_scan_next_ : 0;
   std::string match;
-  const uint16_t leagues = this->recap_leagues_();
+  const uint32_t leagues = this->recap_leagues_();
   for (uint8_t i = 0; i < ::espn::kLeagueCount; i++) {
     if (!(leagues & ::espn::recap_bit(i)))
       continue;
@@ -7645,7 +7651,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   JsonArray live = doc["live"].to<JsonArray>();
   for (League l : this->live_leagues_())
     live.add(::espn::league_key(l));
-  doc["live_auto"] = this->prefs7_.live_mask == 0;
+  doc["live_auto"] = this->live_mask_() == 0;
   doc["tz"] = this->prefs_.tz_index;
   doc["tz_name"] = ::espn::kTimezones[this->prefs_.tz_index].name;
   doc["tz_iana"] = ::espn::kTimezones[this->prefs_.tz_index].iana;
@@ -8391,7 +8397,7 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
         this->set_today_only(op.on);
         break;
       case ::espn::SetKind::LIVE:
-        this->set_live_mask_((uint16_t) op.mask);
+        this->set_live_mask_(op.mask);
         break;
       case ::espn::SetKind::FAVS: {
         for (const auto &bad : op.refused)

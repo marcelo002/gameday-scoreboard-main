@@ -192,7 +192,7 @@ inline void recap_trim(std::vector<RecapDay> &days, int64_t now) {
   days = std::move(kept);
 }
 
-inline uint16_t recap_bit(uint8_t league) { return league < 16 ? (uint16_t) (1u << league) : 0; }
+inline uint32_t recap_bit(uint8_t league) { return league < 32 ? 1u << league : 0; }
 
 // Shares cap between the leagues one card at a time, round and round, until
 // the cap is used up or no league has more: as even as it can be, and a
@@ -221,7 +221,7 @@ inline void recap_share(const size_t (&have)[kLeagueCount], size_t cap, size_t (
 // its share of a loop could show, since every one is internal RAM.
 // Leagues outside scanned (recap_bit mask) keep their games.
 inline void recap_absorb(std::vector<RecapDay> &days, const std::vector<Final> &finals,
-                         const std::vector<Pending> &pending, int64_t now, uint16_t scanned = 0xFFFF) {
+                         const std::vector<Pending> &pending, int64_t now, uint32_t scanned = 0xFFFFFFFFu) {
   size_t have[kLeagueCount] = {}, keep[kLeagueCount];
   auto today = [now](const Pending &p) {
     return p.kickoff_epoch > now && espn_day(p.kickoff_epoch, p.league) == espn_day(now, p.league);
@@ -308,7 +308,7 @@ inline uint32_t recap_card_ms(RecapKind k) {
 // and nothing is left today. The cap is shared evenly between the leagues
 // that have cards, later today first; a day the cap leaves empty gets no
 // header.
-inline std::vector<RecapCard> recap_cards(const std::vector<RecapDay> &days, uint16_t leagues, bool have_next,
+inline std::vector<RecapCard> recap_cards(const std::vector<RecapDay> &days, uint32_t leagues, bool have_next,
                                           int64_t now = 0, size_t cap = kRecapCap) {
   size_t later_have[kLeagueCount] = {}, final_have[kLeagueCount] = {};
   for (const auto &d : days) {

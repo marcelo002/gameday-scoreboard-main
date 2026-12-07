@@ -196,13 +196,14 @@ void test_league() {
   HCHECK(league_by_key("echl") != nullptr && league_by_key("echl")->league == League::ECHL);
   HCHECK_EQ(std::string(recap_league_word((uint8_t) League::AHL)), std::string("AHL"));
   HCHECK_EQ(std::string(recap_league_word((uint8_t) League::ECHL)), std::string("ECHL"));
-  // The last two values 16-bit league masks fit.
+  // League masks are 32 bits wide.
   HCHECK_EQ((int) League::AHL, 14);
   HCHECK_EQ((int) League::ECHL, 15);
-  HCHECK_EQ(kLeagueCount, (size_t) 16);
-  HCHECK_EQ(recap_bit((uint8_t) League::ECHL), (uint16_t) 0x8000);
-  HCHECK_EQ(recap_bit(16), (uint16_t) 0);
-  HCHECK_EQ(live_mask_from_keys("ahl,echl,nhl"), (uint16_t) ((1u << 14) | (1u << 15) | (1u << 3)));
+  HCHECK_EQ(kLeagueCount, (size_t) 17);
+  HCHECK_EQ(recap_bit((uint8_t) League::ECHL), (uint32_t) 0x8000);
+  HCHECK_EQ(recap_bit((uint8_t) League::BUND), (uint32_t) 0x10000);
+  HCHECK_EQ(recap_bit(32), (uint32_t) 0);
+  HCHECK_EQ(live_mask_from_keys("ahl,echl,nhl"), (uint32_t) ((1u << 14) | (1u << 15) | (1u << 3)));
   std::vector<League> live = live_leagues((1u << 15) | (1u << 14), 0, {});
   HCHECK(live.size() == 2 && live[0] == League::AHL && live[1] == League::ECHL);
   live = live_leagues(0, (uint8_t) League::ECHL, {(uint8_t) League::AHL});

@@ -68,7 +68,7 @@ struct Settings {
   bool bootaddr{true}, autoupd{false}, beta{false}, board{true}, final{false}, follow{false}, alertfav{false};
   bool watch{true}, watchmine{false}, visit{false}, anim{true}, full{false};
   TeamRef favs[16];
-  uint16_t live_mask{0};
+  uint32_t live_mask{0};
   int alerts{(1 << kAlertBits) - 1};
   int watchstay{60};
   // The idle display and the night hours (IdlePrefs' defaults)
@@ -298,7 +298,7 @@ void apply(Settings &s, const SetOp &op) {
     case SetKind::LIVE:
       if (op.mask != s.live_mask)
         s.follow = false;
-      s.live_mask = (uint16_t) op.mask;
+      s.live_mask = op.mask;
       break;
     case SetKind::FAVS:
       for (int i = 0; i < kFavMax; i++)
@@ -844,6 +844,10 @@ void test_live_leagues() {
   SCHECK(keys(live_leagues(mlb_nba, (uint8_t) League::NFL, {(uint8_t) League::NHL})) == "mlb,nba",
          "an explicit mask ignores team and favorites");
   SCHECK(keys(live_leagues(1u << 15, (uint8_t) League::MLB, none)) == "echl", "the mask's last bit is the ECHL");
+  SCHECK(keys(live_leagues(1u << 16, (uint8_t) League::MLB, none)) == "bund", "bit 16 is the Bundesliga");
+  SCHECK(live_mask_from_keys("bund,epl") == ((1u << 16) | (1u << 7)), "bund past 16 bits");
+  SCHECK(keys(live_leagues(0, (uint8_t) League::BUND, {(uint8_t) League::EPL})) == "epl,bund",
+         "auto, a Bundesliga team");
   SCHECK(keys(live_leagues(0, (uint8_t) League::PGA, none)) == "nfl", "auto skips a golf team");
   SCHECK(keys(live_leagues(0, (uint8_t) League::PGA, {(uint8_t) League::LPGA, (uint8_t) League::NHL})) == "nhl",
          "auto skips golf");

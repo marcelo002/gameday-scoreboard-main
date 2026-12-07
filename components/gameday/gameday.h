@@ -282,7 +282,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_follow(bool on);
   // Live mode's leagues as keys ("nfl,mlb"); "" = the leagues you follow.
   void set_live_leagues(const std::string &keys);
-  void set_live_mask_(uint16_t mask);
+  void set_live_mask_(uint32_t mask);
+  // Prefs7 holds bits 0-15, live_hi_ the rest.
+  uint32_t live_mask_() const { return this->prefs7_.live_mask | (uint32_t) this->live_hi_ << 16; }
   std::vector<League> live_leagues_() const;  // the leagues Live mode scans
   bool today_only() const { return (this->prefs7_.flags & FAV7_TODAY) != 0; }
   void refresh_now();
@@ -878,8 +880,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // Empty means the clock (golf or racing, no favorites).
   std::vector<League> side_leagues_() const;
-  uint16_t recap_leagues_() const {
-    uint16_t mask = 0;
+  uint32_t recap_leagues_() const {
+    uint32_t mask = 0;
     for (League l : this->scan_leagues_())
       mask |= ::espn::recap_bit((uint8_t) l);
     return mask;
@@ -1188,6 +1190,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void auto_update_tick_();
   bool followed_game_live_() const;
   ESPPreferenceObject pref7_;
+  ESPPreferenceObject live_hi_pref_;
+  uint16_t live_hi_{0};  // Live mode leagues 16-31
   Prefs7 prefs7_{};
   ESPPreferenceObject pref8_;
   Prefs8 prefs8_{};
