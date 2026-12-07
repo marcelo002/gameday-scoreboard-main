@@ -74,7 +74,7 @@ struct Settings {
   // The idle display and the night hours (IdlePrefs' defaults)
   int idle{0}, idledim{0}, nightstart{kNightStartDefault}, nightend{kNightEndDefault},
       nightbri{kNightBrightnessDefault}, idleturn{kIdleTurnDefault}, idlesoon{kIdleSoonDefault},
-      idleteam{kTeamPageDefault};
+      idleteam{kTeamPageDefault}, idlepages{kRotDefault};
   bool night{false}, nightdark{false};
   Bet bets[kBetSlots]{};
   Prop props[kPropSlots]{};
@@ -186,6 +186,7 @@ void load(Settings &s, JsonObjectConst o) {
   num("idleturn", s.idleturn);
   num("idlesoon", s.idlesoon);
   num("idleteam", s.idleteam);
+  num("idlepages", s.idlepages);
   flag("night", s.night);
   flag("nightdark", s.nightdark);
   if (o["nightstart"].is<const char *>())
@@ -406,6 +407,7 @@ void apply(Settings &s, const SetOp &op) {
     case SetKind::IDLE_TURN: s.idleturn = op.value; break;
     case SetKind::IDLE_SOON: s.idlesoon = op.value; break;
     case SetKind::IDLE_TEAM: s.idleteam = op.value; break;
+    case SetKind::IDLE_PAGES: s.idlepages = op.value; break;
   }
 }
 
@@ -466,6 +468,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["idleturn"] = s.idleturn;
   doc["idlesoon"] = s.idlesoon;
   doc["idleteam"] = s.idleteam;
+  doc["idlepages"] = s.idlepages;
   JsonArray bets = doc["bets"].to<JsonArray>();
   for (int i = 0; i < kBetSlots; i++) {
     const Bet &b = s.bets[i];

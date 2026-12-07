@@ -3297,6 +3297,8 @@ static void test_soccer_cups() {
   CHECK_EQ(std::string(league_cup(League::EPL, 2)), std::string("uefa.europa.conf"));
   CHECK(league_cup(League::EPL, 3) == nullptr);
   CHECK_EQ(league_cup_count(League::BUND), (size_t) 3);
+  CHECK_EQ(league_cup_count(League::UCL), (size_t) 0);
+  CHECK_EQ(team_url(League::UCL, 132), std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/teams/132"));
   CHECK_EQ(team_url(League::BUND, 132), std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/ger.1/teams/132"));
   CHECK_EQ(team_url(League::BUND, 132, "uefa.champions"),
            std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/teams/132"));
@@ -4645,6 +4647,7 @@ static void test_standings() {
   CHECK_EQ(place_short("1st in Southeast Division"), std::string("1st SE"));
   CHECK_EQ(place_short("12th in English Premier League"), std::string("12th EPL"));
   CHECK_EQ(place_short("2nd in German Bundesliga"), std::string("2nd BUND"));
+  CHECK_EQ(place_short("5th in UEFA Champions League"), std::string("5th UCL"));
   CHECK_EQ(place_short("2nd in Western Conference"), std::string("2nd West"));
   CHECK_EQ(place_short(""), std::string(""));
   CHECK_EQ(place_short("First in NFC East"), std::string(""));

@@ -17,12 +17,13 @@ namespace espn {
 // What the idle display shows now.
 struct IdlePick {
   Display app{Display::GAMEDAY};
-  int team{-1};  // index into the shown teams, -1 none
+  int team{-1};                // index into the shown teams, -1 none
+  IdleView view{IdleView::APP};  // CLOCK, SCORES or LOGO for those turns
 };
 
-// Weather and flights each turn_s, then each team once.
+// Rotating: each picked page turn_s, each team team_s.
 inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty, int64_t now, int turn_s, int teams,
-                          int team_s) {
+                          int team_s, uint8_t pages = kRotDefault) {
   IdlePick p;
   if (!idle_shows_app(show))
     return p;
@@ -31,23 +32,60 @@ inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty,
   if (team_s < 1)
     team_s = 1;
   const int64_t t = now > 0 ? now : 0;
-  const bool rotate = show == (uint8_t) IdleShow::ROTATE;
-  if (show == (uint8_t) IdleShow::TEAMS || (rotate && teams > 0)) {
-    const bool weather = display_has(mask, (int) Display::WEATHER);
-    const bool flights = display_has(mask, (int) Display::FLIGHTS);
-    const int apps = rotate && home ? (weather ? 1 : 0) + (flights ? 1 : 0) : 0;
-    if (teams <= 0)
-      return p;
-    const int64_t apps_s = (int64_t) apps * turn_s;
-    const int64_t at = t % (apps_s + (int64_t) teams * team_s);
-    if (at < apps_s) {
-      p.app = idle_app_pick(show, mask, home, sky_empty, (uint32_t) (at / turn_s));
-      return p;
-    }
-    p.team = (int) ((at - apps_s) / team_s);
+  if (show == (uint8_t) IdleShow::TEAMS) {
+    if (teams > 0)
+      p.team = (int) ((t / team_s) % teams);
     return p;
   }
-  p.app = idle_app_pick(show, mask, home, sky_empty, (uint32_t) (t / turn_s));
+  if (show != (uint8_t) IdleShow::ROTATE) {
+    p.app = idle_app_pick(show, mask, home, sky_empty, (uint32_t) (t / turn_s));
+    return p;
+  }
+  const bool weather = home && (pages & kRotWeather) && display_has(mask, (int) Display::WEATHER);
+  const bool flights = home && (pages & kRotFlights) && display_has(mask, (int) Display::FLIGHTS);
+  if (!(pages & kRotTeams))
+    teams = 0;
+  // Turns: weather, flights, teams, clock, scores, logo.
+  const IdleView kViews[3] = {IdleView::CLOCK, IdleView::SCORES, IdleView::LOGO};
+  const uint8_t kBits[3] = {kRotClock, kRotScores, kRotLogo};
+  int64_t total = (weather ? turn_s : 0) + (flights ? turn_s : 0) + (int64_t) (teams > 0 ? teams : 0) * team_s;
+  for (uint8_t b : kBits)
+    if (pages & b)
+      total += turn_s;
+  if (total == 0)
+    return p;
+  int64_t at = t % total;
+  if (weather) {
+    if (at < turn_s) {
+      p.app = Display::WEATHER;
+      return p;
+    }
+    at -= turn_s;
+  }
+  if (flights) {
+    if (at < turn_s) {
+      // No planes nearby: Weather's turn.
+      p.app = sky_empty && weather ? Display::WEATHER : Display::FLIGHTS;
+      return p;
+    }
+    at -= turn_s;
+  }
+  if (teams > 0) {
+    if (at < (int64_t) teams * team_s) {
+      p.team = (int) (at / team_s);
+      return p;
+    }
+    at -= (int64_t) teams * team_s;
+  }
+  for (int i = 0; i < 3; i++) {
+    if (!(pages & kBits[i]))
+      continue;
+    if (at < turn_s) {
+      p.view = kViews[i];
+      return p;
+    }
+    at -= turn_s;
+  }
   return p;
 }
 
@@ -67,6 +105,36 @@ struct TeamCard {
   bool next_home{false};
   bool next_side{false};  // home or away known
 };
+
+// One club in two soccer leagues shares a page.
+inline bool same_club(uint8_t a_league, uint32_t a_id, uint8_t b_league, uint32_t b_id) {
+  return a_league != b_league && a_id == b_id && a_id != 0 &&
+         league_sport((League) a_league) == Sport::SOCCER && league_sport((League) b_league) == Sport::SOCCER;
+}
+
+// The page's own league over the Champions League.
+inline bool club_page_first(uint8_t league, uint8_t other) {
+  return league != (uint8_t) League::UCL || other == (uint8_t) League::UCL;
+}
+
+// The other league's card: sooner next game, newer final.
+inline void merge_card(TeamCard &c, const TeamCard &o) {
+  if (o.last.valid && (!c.last.valid || o.last.epoch > c.last.epoch))
+    c.last = o.last;
+  const bool o_next = o.live || o.kickoff > 0;
+  if (!c.live && o_next && (o.live || c.kickoff <= 0 || o.kickoff < c.kickoff)) {
+    c.live = o.live;
+    c.kickoff = o.kickoff;
+    c.tbd = o.tbd;
+    c.next_opp = o.next_opp;
+    c.next_home = o.next_home;
+    c.next_side = o.next_side;
+  }
+  if (c.place.empty())
+    c.place = o.place;
+  if (c.record.empty())
+    c.record = o.record;
+}
 
 // A finished game as a last result.
 inline bool last_of(const GameSnapshot &g, LastResult &out) {

@@ -13,6 +13,8 @@ The panel follows your club into its cup competitions too: Premier League clubs 
 
 :::note[Coming in the next release]
 Bundesliga matches use this same board. Pick a club from the **BUND** tab. Bundesliga clubs are followed into the Champions League, Europa League and Conference League like Premier League clubs, and a club's place in the table shows as "2nd BUND".
+
+Champions League matches use it too. Pick a club from the **UCL** tab, which lists this season's 36 clubs from every league, to follow its Champions League games alone, or pick the Champions League in **Live games** for every match. A club you add as a favorite in both its own league and the Champions League gets one page in **My teams** (see [the idle display](/using/modes/#when-nothing-is-on-the-idle-display)).
 :::
 
 ## Before the match

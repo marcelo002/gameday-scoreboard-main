@@ -16,6 +16,11 @@ The device page has a **Flight Tracker** card. It needs a home location before i
 1. Under **Home location**, type a town, a ZIP or postal code, or a latitude and longitude like **40.64, -73.78**, and tap **Find**.
 2. For a town or a code, your browser looks it up and lists what it found, like **Brooklyn, New York, United States** and **Brooklyn, Iowa, United States**. Tap the right one. When there's only one, it's picked for you. A latitude and longitude goes straight to the panel.
 3. Pick how far from home a plane can be under **Within**: 5 to 100 miles, or 5 to 150 km outside the US and UK. A new panel starts at 10 miles.
+
+   :::note[Coming in the next release]
+   **Within** also offers 1 mi and 2 mi (2 km and 3 km outside the US and UK), for only the planes right overhead.
+   :::
+
 4. Choose **Flight Tracker** under **Showing** in the Panel card, or under **Shows** for the second area.
 
 The home is [Weather](/using/weather/)'s too: setting or clearing it in the Flight Tracker card or the Weather card changes both.

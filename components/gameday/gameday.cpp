@@ -2443,6 +2443,15 @@ void GamedayComponent::set_idle_turn(int minutes) {
   this->idle_changed_(false);
 }
 
+void GamedayComponent::set_idle_pages(int pages) {
+  const uint8_t b = ::espn::idle_rot_byte((uint8_t) pages);
+  if (::espn::idle_rot_pages(b) == ::espn::idle_rot_pages(this->prefs9_.rot_pages))
+    return;
+  this->prefs9_.rot_pages = b;
+  this->save_prefs9_();
+  this->idle_changed_(false);
+}
+
 void GamedayComponent::set_idle_team(int seconds) {
   const uint8_t b = (uint8_t) ::espn::team_page_seconds((uint8_t) std::max(0, std::min(seconds, 255)));
   if (b == ::espn::team_page_seconds(this->idle_prefs_.team_s))
@@ -2673,7 +2682,9 @@ static size_t summary_logo_url(const char *key, uint8_t /*kind*/, uint8_t k, cha
 bool GamedayComponent::summary_wanted_() const {
   const uint8_t show = this->idle_prefs_.idle;
   return this->favorites_mode_() &&
-         (show == (uint8_t) ::espn::IdleShow::ROTATE || show == (uint8_t) ::espn::IdleShow::TEAMS);
+         ((show == (uint8_t) ::espn::IdleShow::ROTATE &&
+           (::espn::idle_rot_pages(this->prefs9_.rot_pages) & ::espn::kRotTeams)) ||
+          show == (uint8_t) ::espn::IdleShow::TEAMS);
 }
 
 // An ESPN favorite with a game to come.
@@ -2701,16 +2712,25 @@ std::vector<int> GamedayComponent::summary_teams_(int64_t now) const {
     if (!due && e.game.valid && e.game.state == GameState::POST && e.sched.valid && !e.sched.next_final &&
         e.sched.event_id != e.game.event_id)
       due = ::espn::team_card_due(true, GameState::PRE, e.sched.kickoff_epoch, now, horizon);
-    if (due)
+    if (!due)
+      continue;
+    // A club twice: one page, its league's first.
+    bool dup = false;
+    for (int &k : out) {
+      const ::espn::Team *o = this->fav_[k].team;
+      if (!::espn::same_club((uint8_t) e.team->league, e.team->espn_id, (uint8_t) o->league, o->espn_id))
+        continue;
+      dup = true;
+      if (!::espn::club_page_first((uint8_t) o->league, (uint8_t) e.team->league))
+        k = (int) i;
+    }
+    if (!dup)
       out.push_back((int) i);
   }
   return out;
 }
 
-bool GamedayComponent::teams_fields_(UpdateFields &f) {
-  if (this->idle_team_ < 0 || this->idle_team_ >= (int) this->fav_.size() || !this->clock_set_())
-    return false;
-  const FavEntry &e = this->fav_[this->idle_team_];
+::espn::TeamCard GamedayComponent::team_card_(const FavEntry &e) const {
   const ::espn::Team *team = e.team;
   const GameSnapshot &g = e.game;
   ::espn::TeamCard c;
@@ -2734,6 +2754,21 @@ bool GamedayComponent::teams_fields_(UpdateFields &f) {
     c.kickoff = e.sched.kickoff_epoch;
     c.tbd = e.sched.time_tbd;
     c.next_opp = panel_text(e.sched.opp_abbr);
+  }
+  return c;
+}
+
+bool GamedayComponent::teams_fields_(UpdateFields &f) {
+  if (this->idle_team_ < 0 || this->idle_team_ >= (int) this->fav_.size() || !this->clock_set_())
+    return false;
+  const FavEntry &e = this->fav_[this->idle_team_];
+  ::espn::TeamCard c = this->team_card_(e);
+  // The same club's other league.
+  for (size_t i = 0; i < this->fav_.size(); i++) {
+    const FavEntry &o = this->fav_[i];
+    if ((int) i != this->idle_team_ && o.team != nullptr &&
+        ::espn::same_club((uint8_t) e.team->league, e.team->espn_id, (uint8_t) o.team->league, o.team->espn_id))
+      ::espn::merge_card(c, this->team_card_(o));
   }
   std::string when;
   if (!c.live && c.kickoff > 0) {
@@ -2832,13 +2867,16 @@ bool GamedayComponent::idle_update_() {
     const std::vector<int> teams = this->summary_teams_(now);
     const ::espn::IdlePick p =
         ::espn::idle_pick(in.show, slots.mask(), home, empty, now, 60 * ::espn::idle_turn_minutes(this->idle_prefs_.turn),
-                          (int) teams.size(), ::espn::team_page_seconds(this->idle_prefs_.team_s));
+                          (int) teams.size(), ::espn::team_page_seconds(this->idle_prefs_.team_s),
+                          ::espn::idle_rot_pages(this->prefs9_.rot_pages));
     pick = p.app;
     if (p.team >= 0 && p.team < (int) teams.size()) {
       team = teams[p.team];
       page = p.team;
       pages = (int) teams.size();
       s.view = ::espn::IdleView::TEAMS;
+    } else if (p.view != ::espn::IdleView::APP) {
+      s.view = p.view;
     } else if (pick == ::espn::Display::GAMEDAY) {
       s.view = ::espn::IdleView::CLOCK;
     }
@@ -7936,6 +7974,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["idleturn"] = ::espn::idle_turn_minutes(this->idle_prefs_.turn);
   doc["idlesoon"] = ::espn::idle_soon_minutes(this->idle_prefs_.soon);
   doc["idleteam"] = ::espn::team_page_seconds(this->idle_prefs_.team_s);
+  doc["idlepages"] = ::espn::idle_rot_pages(this->prefs9_.rot_pages);
   doc["idle_view"] = this->idle_view_ == ::espn::IdleView::APP && this->idle_app_ != ::espn::Display::GAMEDAY
                          ? ::espn::display_key(this->idle_app_)
                          : ::espn::idle_view_key(this->idle_view_);
@@ -8722,6 +8761,9 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
         break;
       case ::espn::SetKind::IDLE_TEAM:
         this->set_idle_team(op.value);
+        break;
+      case ::espn::SetKind::IDLE_PAGES:
+        this->set_idle_pages(op.value);
         break;
       case ::espn::SetKind::BET:
         this->set_bet_(op.slot, op.bet);

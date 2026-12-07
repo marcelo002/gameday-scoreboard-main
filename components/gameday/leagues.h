@@ -13,7 +13,7 @@ namespace espn {
 // Saved in prefs and the boot cache: append, never renumber.
 enum class League : uint8_t { NFL = 0, NCAA = 1, NBA = 2, NHL = 3, MLB = 4, WNBA = 5, MLS = 6, EPL = 7, MCBB = 8,
                               PGA = 9, LPGA = 10, F1 = 11, NASCAR = 12, MILB = 13, AHL = 14, ECHL = 15,
-                              BUND = 16 };
+                              BUND = 16, UCL = 17 };
 
 enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, GOLF = 5,
                              RACING = 6 };
@@ -74,6 +74,8 @@ inline constexpr LeagueInfo kLeagues[] = {
     {League::ECHL, "echl", "hockeytech/echl", "ECHL", "echl", Sport::HOCKEY, true, true, true, 30, Source::HOCKEYTECH},
     // The Bundesliga: soccer like the EPL, appended so team rows stay put.
     {League::BUND, "bund", "soccer/ger.1", "BUND", "soccer", Sport::SOCCER, true, true, true, 30},
+    // The Champions League: this season's clubs, from every league.
+    {League::UCL, "ucl", "soccer/uefa.champions", "UCL", "soccer", Sport::SOCCER, true, true, true, 30},
 };
 
 constexpr size_t kLeagueCount = sizeof(kLeagues) / sizeof(kLeagues[0]);

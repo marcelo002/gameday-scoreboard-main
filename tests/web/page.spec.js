@@ -994,7 +994,7 @@ test("golf and racing stay out of favorites, Live games and On now", async ({ pa
   // Live games' chips are the twelve leagues it scans
   await reset(request, { mode: 5, live: ["mlb"], live_auto: false });
   await page.reload();
-  await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MiLB", "MLS", "EPL", "BUND", "NBA", "WNBA", "NCAAM", "NHL", "AHL", "ECHL"]);
+  await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MiLB", "MLS", "EPL", "BUND", "UCL", "NBA", "WNBA", "NCAAM", "NHL", "AHL", "ECHL"]);
   expect(golfReads).toBe(0);
 });
 
@@ -1370,7 +1370,7 @@ test("Live games chips post the leagues, and move an old live mode to mode 5", a
   await page.goto("/");
   await expect(page.locator("#livebar")).toBeVisible();
   await expect(page.locator("#modes button.on")).toHaveText("Live games");
-  await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MiLB", "MLS", "EPL", "BUND", "NBA", "WNBA", "NCAAM", "NHL", "AHL", "ECHL"]);
+  await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MiLB", "MLS", "EPL", "BUND", "UCL", "NBA", "WNBA", "NCAAM", "NHL", "AHL", "ECHL"]);
   await expect(page.locator("#liveChips .chip.on")).toHaveText(["MLB", "NHL"]);
   await page.locator("#liveChips .chip", { hasText: /^NBA$/ }).click();
   await expectSet(request, { live: "mlb,nhl,nba" });
@@ -2298,7 +2298,7 @@ test("the picker has a tab per league and follows a team from another sport", as
   await page.goto("/");
   await page.locator("#pick").click();
   // One Golf tab for both tours and one Racing tab for both series, after the leagues
-  await expect(page.locator(".tabs button")).toHaveText(["On now", "NFL", "NCAAF", "MLB", "MiLB", "MLS", "EPL", "BUND", "NBA", "WNBA", "NCAAM", "NHL", "AHL", "ECHL", "Golf", "Racing"]);
+  await expect(page.locator(".tabs button")).toHaveText(["On now", "NFL", "NCAAF", "MLB", "MiLB", "MLS", "EPL", "BUND", "UCL", "NBA", "WNBA", "NCAAM", "NHL", "AHL", "ECHL", "Golf", "Racing"]);
   await page.locator(".tabs button", { hasText: "NHL" }).click();
   await expect(page.locator(".tabs button.on")).toHaveText("NHL");
   await expect(page.locator("#tiles .tile")).toHaveCount(32);
@@ -3311,7 +3311,7 @@ test("the idle display offers weather and flights, their timing, and dark at nig
   await idle.selectOption("8");
   await expectSet(request, { idle: "8" });
   await expect(page.locator("#idleTurnRow")).toBeVisible();
-  const turn = page.getByRole("combobox", { name: "Weather and flights each for" });
+  const turn = page.getByRole("combobox", { name: /^Each page for/ });
   await expect(turn).toHaveValue("2");
   await turn.selectOption("5");
   await expectSet(request, { idleturn: "5" });
@@ -3336,6 +3336,28 @@ test("the idle display offers weather and flights, their timing, and dark at nig
   await expect(soon).toHaveValue("30");
   await expect(dark).toBeChecked();
 
+  // Rotating's pages: at least one stays on.
+  await expect(idle.locator("option:checked")).toHaveText("Rotating");
+  const rotWx = page.getByRole("switch", { name: "Weather in Rotating" });
+  const rotClock = page.getByRole("switch", { name: "Clock in Rotating" });
+  await expect(rotWx).toBeChecked();
+  await expect(rotClock).not.toBeChecked();
+  await rotClock.click();
+  await expectSet(request, { idlepages: "15" });
+  await reset(request, { idle: 8, idlepages: 4 });
+  await page.reload();
+  const rotTeams = page.getByRole("switch", { name: "My teams in Rotating" });
+  await expect(rotTeams).toBeChecked();
+  await expect(rotTeams).toBeDisabled();
+  // Teams alone: no page time.
+  await expect(page.locator("#idleTurnRow")).toBeHidden();
+  await expect(page.locator("#idleTeamRow")).toBeVisible();
+  await reset(request, { idle: 8, idlepages: 8 });
+  await page.reload();
+  await expect(page.locator("#idleTeamRow")).toBeHidden();
+  await expect(page.locator("#idleTurnRow")).toBeVisible();
+  await expect(page.locator("#idleHome")).toBeHidden();
+
   // My teams: no weather turn, no home needed.
   await idle.selectOption("9");
   await expectSet(request, { idle: "9" });
@@ -3354,8 +3376,9 @@ test("the idle display offers weather and flights, their timing, and dark at nig
   await page.reload();
   await expect(page.locator("#idleNow")).toHaveText("The panel is dark for the night hours until a game you follow starts.");
   // Firmware without them leaves the rows out.
-  await reset(request, { idle: 8, idleturn: null, idlesoon: null, idleteam: null, nightdark: null, night: true });
+  await reset(request, { idle: 8, idleturn: null, idlesoon: null, idleteam: null, idlepages: null, nightdark: null, night: true });
   await page.reload();
+  await expect(page.locator("#idlePagesRow")).toBeHidden();
   await expect(page.locator("#idleTurnRow")).toBeHidden();
   await expect(page.locator("#idleTeamRow")).toBeHidden();
   await expect(page.locator("#idleSoonRow")).toBeHidden();
@@ -3743,7 +3766,7 @@ test("the Flight Tracker card finds a home by name and keeps the radius and rece
     "Looking for planes. Choose Flight Tracker under Showing to put it on the panel.");
 
   const radius = page.getByRole("combobox", { name: /^Within/ });
-  await expect(radius.locator("option")).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi", "100 mi"]);
+  await expect(radius.locator("option")).toHaveText(["1 mi", "2 mi", "5 mi", "10 mi", "15 mi", "25 mi", "50 mi", "100 mi"]);
   await expect(radius).toHaveValue("10mi");
   await radius.selectOption({ label: "25 mi" });
   await expectSet(request, { flyradius: "25mi" });
@@ -3779,7 +3802,7 @@ test("the Flight Tracker card takes a latitude and longitude and says where the 
   await expect(page.locator("#flightNow")).toHaveText("12 planes nearby, from adsb.fi while Flightradar24 is out.");
   const radius = page.getByRole("combobox", { name: /^Within/ });
   // Choices in the panel's units, plus the radius it has.
-  await expect(radius.locator("option")).toHaveText(["5 km", "10 km", "25 km", "50 km", "100 km", "150 km", "10 mi"]);
+  await expect(radius.locator("option")).toHaveText(["2 km", "3 km", "5 km", "10 km", "25 km", "50 km", "100 km", "150 km", "10 mi"]);
   await expect(radius).toHaveValue("10mi");
   const where = page.getByRole("textbox", { name: "Home location" });
   await where.fill("95, 10");
@@ -4301,7 +4324,8 @@ const pickPlayerTeam = async (page, name) => {
   await expect(page.locator(".tabs button", { hasText: "Golf" })).toBeHidden();
   await expect(page.locator(".tabs button", { hasText: "Racing" })).toBeHidden();
   await page.locator("#q").fill(name);
-  await page.locator("#tiles .tile", { hasText: name }).click();
+  // A club in two leagues: its own league first.
+  await page.locator("#tiles .tile", { hasText: name }).first().click();
   await expect(page.locator("#modal")).not.toHaveClass(/open/);
   await expect(page.locator("#playerTeam")).toHaveText(name);
 };
