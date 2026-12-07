@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <ctime>
 #include <string>
+#include <vector>
 
 #include "apps.h"
 #include "espn_parse.h"
@@ -56,6 +57,7 @@ struct TeamCard {
   uint32_t espn_id{0};
   std::string abbr;
   std::string record;
+  std::string place;  // "2nd Metro", place_short's
   uint32_t color{0xFFFFFF};
   LastResult last;
   bool live{false};  // its game is on now
@@ -80,6 +82,37 @@ inline bool last_of(const GameSnapshot &g, LastResult &out) {
   out.them = g.opp_score;
   out.result = out.us > out.them ? 'W' : out.us < out.them ? 'L' : 'D';
   return true;
+}
+
+// The newest of a day's finals with us in it.
+inline bool last_from_finals(const std::vector<Final> &finals, uint32_t us, LastResult &out) {
+  bool found = false;
+  for (const Final &f : finals) {
+    const bool home = f.home_id == us;
+    if ((!home && f.away_id != us) || (found && f.kickoff_epoch <= out.epoch))
+      continue;
+    LastResult r;
+    r.valid = true;
+    r.epoch = f.kickoff_epoch;
+    r.home = home;
+    r.us = home ? f.home_score : f.away_score;
+    r.them = home ? f.away_score : f.home_score;
+    r.opp_abbr = home ? f.away_abbr : f.home_abbr;
+    r.result = r.us > r.them ? 'W' : r.us < r.them ? 'L' : 'D';
+    out = std::move(r);
+    found = true;
+  }
+  return found;
+}
+
+// Days a scoreboard search looks back.
+constexpr int kLastDays = 7;
+
+// "2nd Metro" as two lines; "" for none.
+inline void summary_place(const std::string &place, std::string &rank, std::string &group) {
+  const size_t sp = place.find(' ');
+  rank = place.substr(0, sp);
+  group = sp == std::string::npos ? std::string() : place.substr(sp + 1);
 }
 
 // A next game still to come, inside the season.
@@ -147,8 +180,8 @@ constexpr uint32_t kSummaryDraw = 0xFAC800;
 
 // Logo top left, then last result and next game.
 // when: summary_when's text, or "" with none.
-inline void team_summary_frame(const TeamCard &c, int page, int pages, const std::string &when, int w, int h,
-                               AppFrame &f, AppIconUrl logo) {
+inline void team_summary_frame(const TeamCard &c, const std::string &when, int w, int h, AppFrame &f,
+                               AppIconUrl logo) {
   using esphome::gameday::BoardFont;
   const int16_t x0 = (int16_t) (w > 64 ? (w - 64) / 2 : 0);
   const int16_t y0 = (int16_t) (h > 64 ? (h - 64) / 2 : 0);
@@ -182,10 +215,15 @@ inline void team_summary_frame(const TeamCard &c, int page, int pages, const std
     ic.alt = alt;
     f.icons.push_back(ic);
   }
-  text(34, 3, 30, c.color, c.abbr);
-  text(34, 12, 30, kSummaryDim, c.record);
-  if (pages > 1)
-    text(34, 22, 30, kSummaryDim, std::to_string(page + 1) + "/" + std::to_string(pages));
+  text(34, 1, 30, c.color, c.abbr);
+  text(34, 9, 30, kSummaryDim, c.record);
+  // League or division place
+  std::string rank, group;
+  summary_place(c.place, rank, group);
+  if (!rank.empty())
+    text(34, 17, 30, 0xFFFFFF, rank);
+  if (!group.empty())
+    text(34, 25, 30, kSummaryDim, group);
   constexpr int kCol = 23, kColW = 64 - kCol;
   const size_t fit = (size_t) (kColW / 5);
   text(0, 32, 22, kSummaryDim, "LAST");

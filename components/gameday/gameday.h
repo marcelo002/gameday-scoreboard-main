@@ -1515,7 +1515,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::vector<int> summary_teams_(int64_t now) const;
   bool summary_wanted_() const;
   bool teams_fields_(UpdateFields &f);
-  bool fetch_last_(const ::espn::Team *team, ::espn::LastResult &out);
+  bool fetch_last_(const ::espn::Team *team, uint32_t group, ::espn::LastResult &out);
+  bool last_wanted_(const FavEntry &e, int64_t now) const;
   void frame_fields_(::espn::AppFrame &fr, ::espn::App *a, ::espn::Display d, int w, int h, UpdateFields &f,
                      LogoCache::Surface pin, int64_t now);
   // A followed game starts within the lead time.

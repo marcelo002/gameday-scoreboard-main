@@ -545,28 +545,54 @@ void test_team_summary() {
   c.abbr = "BUF";
   c.record = "9-4";
   c.color = 0x2060FF;
+  c.place = "2nd Metro";
   c.last = w;
   c.last.opp_abbr = "OKC";
   c.next_opp = "KC";
   c.next_side = true;
   AppFrame f;
-  team_summary_frame(c, 1, 3, "Su 1PM", 64, 64, f,
+  team_summary_frame(c, "Su 1PM", 64, 64, f,
                      [](const char *, uint8_t, uint8_t, char *, size_t) -> size_t { return 0; });
   ACHECK(f.icons.size() == 1 && f.icons[0].x == 0 && f.icons[0].y == 0 && std::string(f.icons[0].key) == "0:2");
   ACHECK(f.icons[0].alt >= 0 && f.texts[f.icons[0].alt].text == "BUF");
   ACHECK(f.bar.w == 64 && f.bar.h == 32);
-  bool page = false, when = false, opp = false;
+  bool page = false, when = false, opp = false, group = false;
   for (const AppText &x : f.texts) {
-    page = page || x.text == "2/3";
+    page = page || (x.text == "2nd" && x.y == 17);
+    group = group || (x.text == "Metro" && x.y == 25);
     when = when || (x.text == "Su 1PM" && x.y == 48);
     opp = opp || x.text == "@ KC";
     ACHECK(x.x >= 0 && x.x + x.w <= 64 && x.y >= 0 && x.y + 8 <= 64);
   }
-  ACHECK(page && when && opp);
+  ACHECK(page && group && when && opp);
   ACHECK(app_frame_board(f));
+  std::string rank, grp;
+  summary_place("1st", rank, grp);
+  ACHECK(rank == "1st" && grp.empty());
+  summary_place("", rank, grp);
+  ACHECK(rank.empty() && grp.empty());
+  // A past week's finals: the newest with us.
+  std::vector<Final> finals(3);
+  finals[0].kickoff_epoch = 100;
+  finals[0].away_id = 4;  // NYR at PHI
+  finals[0].home_id = 15;
+  finals[0].away_abbr = "NYR";
+  finals[0].home_abbr = "PHI";
+  finals[0].away_score = 3;
+  finals[0].home_score = 2;
+  finals[1] = finals[0];
+  finals[1].kickoff_epoch = 50;
+  finals[2].kickoff_epoch = 200;
+  finals[2].away_id = 1;
+  finals[2].home_id = 5;
+  LastResult got;
+  ACHECK(last_from_finals(finals, 4, got) && got.epoch == 100 && got.result == 'W' && !got.home && got.opp_abbr == "PHI");
+  ACHECK(got.us == 3 && got.them == 2);
+  ACHECK(last_from_finals(finals, 15, got) && got.result == 'L' && got.home && got.opp_abbr == "NYR");
+  ACHECK(!last_from_finals(finals, 99, got));
   // Centered on a wider area.
   AppFrame wide;
-  team_summary_frame(c, 0, 1, "", 128, 64, wide, nullptr);
+  team_summary_frame(c, "", 128, 64, wide, nullptr);
   ACHECK(wide.icons.empty() && wide.bar.x == 32);
 }
 
