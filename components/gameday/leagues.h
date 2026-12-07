@@ -12,7 +12,8 @@ namespace espn {
 
 // Saved in prefs and the boot cache: append, never renumber.
 enum class League : uint8_t { NFL = 0, NCAA = 1, NBA = 2, NHL = 3, MLB = 4, WNBA = 5, MLS = 6, EPL = 7, MCBB = 8,
-                              PGA = 9, LPGA = 10, F1 = 11, NASCAR = 12, MILB = 13, AHL = 14, ECHL = 15 };
+                              PGA = 9, LPGA = 10, F1 = 11, NASCAR = 12, MILB = 13, AHL = 14, ECHL = 15,
+                              BUND = 16 };
 
 enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, GOLF = 5,
                              RACING = 6 };
@@ -71,11 +72,13 @@ inline constexpr LeagueInfo kLeagues[] = {
     // HockeyTech feed; logo_dir is its logo server folder.
     {League::AHL, "ahl", "hockeytech/ahl", "AHL", "ahl", Sport::HOCKEY, true, true, true, 30, Source::HOCKEYTECH},
     {League::ECHL, "echl", "hockeytech/echl", "ECHL", "echl", Sport::HOCKEY, true, true, true, 30, Source::HOCKEYTECH},
+    // The Bundesliga: soccer like the EPL, appended so team rows stay put.
+    {League::BUND, "bund", "soccer/ger.1", "BUND", "soccer", Sport::SOCCER, true, true, true, 30},
 };
 
 constexpr size_t kLeagueCount = sizeof(kLeagues) / sizeof(kLeagues[0]);
-// Full: live_mask and recap_bit are 16-bit masks.
-static_assert(kLeagueCount <= 16, "League bitmasks are 16 bits");
+// live_mask and recap_bit are 32-bit masks.
+static_assert(kLeagueCount <= 32, "League bitmasks are 32 bits");
 
 // Arrays indexed by League are kLeagueCount long: each row's value is below
 // it and no two rows share one.
@@ -159,6 +162,9 @@ constexpr CupInfo kCups[] = {
     {"uefa.europa", League::EPL},
     {"uefa.europa.conf", League::EPL},
     {"concacaf.champions", League::MLS},
+    {"uefa.champions", League::BUND},
+    {"uefa.europa", League::BUND},
+    {"uefa.europa.conf", League::BUND},
 };
 
 // The n-th cup of a league (0-based), nullptr past the last one.

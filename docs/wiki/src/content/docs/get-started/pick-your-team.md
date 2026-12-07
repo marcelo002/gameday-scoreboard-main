@@ -52,6 +52,10 @@ A **Racing** tab holds **Formula 1** and the **NASCAR Cup Series**. Pick one to 
 
 Soccer clubs are followed into their cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup.
 
+:::note[Coming in the next release]
+A **BUND** tab adds every Bundesliga club, after **EPL**. You can follow one as your team, add it to your favorites or pick the Bundesliga in **Live games**. Bundesliga clubs are followed into the Champions League, Europa League and Conference League too, and a club's place in the table reads like "2nd BUND". In Home Assistant the clubs show up as "BUND: Bayern Munich" and so on.
+:::
+
 Each sport has its own board. Golf's is a tournament's leaderboard, and racing's is a session's order. See [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/), [Soccer](/using/soccer/), [Golf](/using/golf/) and [Racing](/using/racing/). Minor league baseball and the AHL and ECHL get their sport's board too.
 
 ## The On now tab

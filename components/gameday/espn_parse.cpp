@@ -741,6 +741,9 @@ std::string place_short(const std::string &summary) {
   if (in == std::string::npos || in == 0 || in > 5 || !isdigit((unsigned char) summary[0]))
     return "";
   std::string group = summary.substr(in + 4);
+  // Initials would read "GB".
+  if (group == "German Bundesliga")
+    return summary.substr(0, in) + " BUND";
   size_t at = group.find(" Division");
   if (at != std::string::npos)
     group.erase(at, strlen(" Division"));

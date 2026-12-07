@@ -169,8 +169,8 @@ inline bool known_team(uint8_t league, uint32_t id) {
 // "mlb,nhl" -> a bit per league. Unknown keys are skipped, and so are the golf
 // tours and racing series (Live games has neither), so a list of only those,
 // like "", is 0: back to auto.
-inline uint16_t live_mask_from_keys(const std::string &keys) {
-  uint16_t mask = 0;
+inline uint32_t live_mask_from_keys(const std::string &keys) {
+  uint32_t mask = 0;
   size_t start = 0;
   while (start < keys.size()) {
     size_t comma = keys.find(',', start);
@@ -178,7 +178,7 @@ inline uint16_t live_mask_from_keys(const std::string &keys) {
     start = comma == std::string::npos ? keys.size() : comma + 1;
     const LeagueInfo *info = league_by_key(key.c_str());
     if (info != nullptr && !is_board_sport(info->sport))
-      mask |= (uint16_t) (1u << (uint8_t) info->league);
+      mask |= 1u << (uint8_t) info->league;
   }
   return mask;
 }
@@ -189,14 +189,14 @@ inline uint16_t live_mask_from_keys(const std::string &keys) {
 // never scanned: a tour or a series followed as the team adds nothing. NFL
 // when nothing is left.
 // With nfl_default false, idle scores fall back to the clock.
-inline std::vector<League> live_leagues(uint16_t mask, uint8_t team_league, const std::vector<uint8_t> &fav_leagues,
+inline std::vector<League> live_leagues(uint32_t mask, uint8_t team_league, const std::vector<uint8_t> &fav_leagues,
                                         bool nfl_default = true) {
   if (mask == 0) {
-    if (team_league < 16 && !is_leaderboard((League) team_league))
-      mask |= (uint16_t) (1u << team_league);
+    if (team_league < 32 && !is_leaderboard((League) team_league))
+      mask |= 1u << team_league;
     for (uint8_t l : fav_leagues)
-      if (l < 16 && !is_leaderboard((League) l))
-        mask |= (uint16_t) (1u << l);
+      if (l < 32 && !is_leaderboard((League) l))
+        mask |= 1u << l;
   }
   std::vector<League> out;
   for (const auto &l : kLeagues)
