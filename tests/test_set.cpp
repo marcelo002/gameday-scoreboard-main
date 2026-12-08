@@ -64,7 +64,7 @@ struct Settings {
   // rotatesec: Switch every, in seconds.
   int mode{0}, rotatesec{60}, lockon{15}, release{30}, tz{1}, panels{1}, rows{1}, wiring{0}, standing{0};
   bool collide{false}, today{false}, tz_auto{true}, down{true}, count{true}, match{true}, play{true}, odds{true}, opp{true};
-  bool lead{true}, liveodds{true}, others{true};
+  bool lead{true}, liveodds{true}, others{true}, pp{true};
   bool bootaddr{true}, autoupd{false}, beta{false}, board{true}, final{false}, follow{false}, alertfav{false};
   bool watch{true}, watchmine{false}, visit{false}, anim{true}, full{false};
   TeamRef favs[16];
@@ -169,6 +169,7 @@ void load(Settings &s, JsonObjectConst o) {
   flag("lead", s.lead);
   flag("liveodds", s.liveodds);
   flag("others", s.others);
+  flag("pp", s.pp);
   flag("play", s.play);
   flag("odds", s.odds);
   flag("opp", s.opp);
@@ -324,6 +325,7 @@ void apply(Settings &s, const SetOp &op) {
     case SetKind::LEAD: s.lead = op.on; break;
     case SetKind::LIVE_ODDS: s.liveodds = op.on; break;
     case SetKind::OTHERS: s.others = op.on; break;
+    case SetKind::PP: s.pp = op.on; break;
     case SetKind::PLAY: s.play = op.on; break;
     case SetKind::ODDS: s.odds = op.on; break;
     case SetKind::OPP: s.opp = op.on; break;
@@ -444,6 +446,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["lead"] = s.lead;
   doc["liveodds"] = s.liveodds;
   doc["others"] = s.others;
+  doc["pp"] = s.pp;
   doc["play"] = s.play;
   doc["odds"] = s.odds;
   doc["opp"] = s.opp;

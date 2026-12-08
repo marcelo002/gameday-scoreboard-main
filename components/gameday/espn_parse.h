@@ -117,6 +117,9 @@ struct Basketball {
 struct Hockey {
   bool playoffs{false};  // season type 3
   std::string series;    // "CAR leads series 2-0", playoffs
+  // Power play from NHL.com: side 1 ours, 2 theirs
+  uint8_t pp_side{0};
+  int pp_secs{-1};
 };
 
 // Golf (sport_golf.cpp): the tour's current event, or its next one, from
@@ -457,6 +460,7 @@ struct TickerOptions {
   bool down_distance{true};   // football
   bool baseball_count{true};  // count, outs, pitcher and batter
   bool soccer_stats{true};    // goals, cards, possession and shots
+  bool power_play{true};      // hockey: "NYR PP 1:45"
   bool last_play{true};
   bool odds{true};
   // 128 wide or more: the board has a situation row
@@ -664,6 +668,12 @@ std::string baseball_count(const GameSnapshot &s);
 // Hockey (sport_hockey.cpp).
 std::string hockey_status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local);
 std::string hockey_clock_text(const GameSnapshot &s);
+// "NYR PP 1:45" while a power play runs, else "".
+std::string hockey_power_play(const GameSnapshot &s);
+// NHL.com's scores for the game's Eastern day.
+std::string nhl_score_url(int64_t kickoff_epoch);
+// ESPN's "NJ" is NHL.com's "NJD", "UTAH" is "UTA".
+bool nhl_abbr_match(const std::string &espn, const std::string &nhl);
 
 // Soccer (sport_soccer.cpp).
 std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local);

@@ -369,6 +369,63 @@ void test_other_scores() {
   LCHECK_EQ(rot_score(games[0]), "KC 14 LV 10");
 }
 
+// NHL.com's power play into the hockey ticker
+void test_power_play() {
+  GameSnapshot g = board("event_nhl_live.json", Sport::HOCKEY, 28);
+  LCHECK(nhl_abbr_match("NJ", "NJD") && nhl_abbr_match("UTAH", "UTA") && nhl_abbr_match("NYR", "NYR"));
+  LCHECK(!nhl_abbr_match("NYR", "NYI") && !nhl_abbr_match("", "NYR"));
+  // Eastern day: a 10 PM Eastern start stays on its day
+  LCHECK_EQ(nhl_score_url(1796698800), "https://api-web.nhle.com/v1/score/2026-12-07");
+  std::string json = slurp("nhl_score_pp.json");
+  g.team_abbr = "WSH";
+  g.opp_abbr = "VAN";
+  LCHECK(parse_nhl_power_play(json, g));
+  LCHECK(g.nhl.pp_side == 2 && g.nhl.pp_secs == 112);
+  LCHECK_EQ(hockey_power_play(g), "VAN PP 1:52");
+  // Our side on the power play
+  GameSnapshot flip = g;
+  flip.team_abbr = "VAN";
+  flip.opp_abbr = "WSH";
+  LCHECK(parse_nhl_power_play(json, flip));
+  LCHECK_EQ(hockey_power_play(flip), "VAN PP 1:52");
+  LCHECK(flip.nhl.pp_side == 1);
+  // Leads the live line; its switch drops it
+  LCHECK(status_text(g, opts(), "").rfind("VAN PP 1:52 | ", 0) == 0);
+  TickerOptions off = opts();
+  off.power_play = false;
+  LCHECK(status_text(g, off, "").find(" PP ") == std::string::npos);
+  // Listed, at even strength: none
+  GameSnapshot even_game = g;
+  even_game.team_abbr = "NJ";
+  even_game.opp_abbr = "NYR";
+  LCHECK(parse_nhl_power_play(json, even_game));
+  LCHECK(even_game.nhl.pp_side == 0);
+  // Not listed: none, and false
+  GameSnapshot other = g;
+  other.team_abbr = "BOS";
+  LCHECK(!parse_nhl_power_play(json, other));
+  LCHECK(other.nhl.pp_side == 0 && hockey_power_play(other).empty());
+  // Even strength clears it
+  std::string even = slurp("nhl_score_even.json");
+  g.team_abbr = "VAN";
+  g.opp_abbr = "WSH";
+  LCHECK(parse_nhl_power_play(even, g));
+  LCHECK(g.nhl.pp_side == 0 && hockey_power_play(g).empty());
+  // Garbage reads as a failure
+  std::string junk = "not json";
+  LCHECK(!parse_nhl_power_play(junk, g));
+  // A shown power play, made up
+  GameSnapshot m = board("event_nhl_live.json", Sport::HOCKEY, 28);
+  m.nhl.pp_side = 2;
+  m.nhl.pp_secs = 120;
+  LCHECK_EQ(hockey_power_play(m), m.opp_abbr + " PP 2:00");
+  m.nhl.pp_side = 1;
+  m.nhl.pp_secs = 65;
+  LCHECK_EQ(hockey_power_play(m), m.team_abbr + " PP 1:05");
+  m.state = GameState::POST;
+  LCHECK(hockey_power_play(m).empty());
+}
+
 }  // namespace
 
 int run_live_part_tests(int &total) {
@@ -379,6 +436,7 @@ int run_live_part_tests(int &total) {
   test_narrow_and_steady();
   test_bounded();
   test_other_scores();
+  test_power_play();
   printf("live parts: %d checks, %d failures\n", checks, failures);
   total += checks;
   return failures;

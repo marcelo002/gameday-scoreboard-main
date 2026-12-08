@@ -314,6 +314,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool ticker_leaders() const { return (this->prefs8_.ticker & TICK8_NOLEAD) == 0; }
   bool ticker_live_odds() const { return (this->prefs8_.ticker & TICK8_NOLIVEODDS) == 0; }
   bool ticker_other_scores() const { return (this->prefs8_.ticker & TICK8_NOSCORES) == 0; }
+  bool ticker_power_play() const { return (this->prefs8_.ticker & TICK8_NOPP) == 0; }
   bool ticker_last_play() const { return this->flag_(FLAG_PLAY); }
   bool ticker_odds() const { return this->flag_(FLAG_ODDS); }
   bool opponent_splashes() const { return this->flag_(FLAG_OPP); }
@@ -361,6 +362,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_ticker_leaders(bool on) { this->set_ticker8_(TICK8_NOLEAD, !on); }
   void set_ticker_live_odds(bool on) { this->set_ticker8_(TICK8_NOLIVEODDS, !on); }
   void set_ticker_other_scores(bool on) { this->set_ticker8_(TICK8_NOSCORES, !on); }
+  void set_ticker_power_play(bool on) { this->set_ticker8_(TICK8_NOPP, !on); }
   void set_standing(uint8_t kind);
   bool clock_large() const { return (this->prefs8_.sizes & SIZE8_CLOCK) != 0; }
   bool text_large() const { return (this->prefs8_.sizes & SIZE8_TEXT) != 0; }
@@ -605,8 +607,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   static constexpr uint8_t TICK8_NOLEAD = 4;       // game leaders off
   static constexpr uint8_t TICK8_NOLIVEODDS = 8;   // chance to win, live line off
   static constexpr uint8_t TICK8_NOSCORES = 16;    // other live scores off
+  static constexpr uint8_t TICK8_NOPP = 32;        // hockey power play off
   static_assert(((TICK8_COUNT | TICK8_MATCH) & (TICK8_NOLEAD | TICK8_NOLIVEODDS | TICK8_NOSCORES)) == 0 &&
-                    (TICK8_NOLEAD & (TICK8_NOLIVEODDS | TICK8_NOSCORES)) == 0 && (TICK8_NOLIVEODDS & TICK8_NOSCORES) == 0,
+                    (TICK8_NOLEAD & (TICK8_NOLIVEODDS | TICK8_NOSCORES)) == 0 && (TICK8_NOLIVEODDS & TICK8_NOSCORES) == 0 &&
+                    (TICK8_NOPP & (TICK8_COUNT | TICK8_MATCH | TICK8_NOLEAD | TICK8_NOLIVEODDS | TICK8_NOSCORES)) == 0,
                 "each ticker switch has its own bit");
   static constexpr uint8_t SIZE8_CLOCK = 1;
   static constexpr uint8_t SIZE8_TEXT = 2;
@@ -855,6 +859,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // AHL/ECHL: also fills read, with records the game lacks.
   bool fetch_upcoming_(const ::espn::Team *team, std::vector<::espn::Upcoming> &out, Schedule *read = nullptr);
   bool fetch_game_(const ::espn::Team *team, const Schedule &schedule, GameSnapshot &out);
+  // NHL power play, from NHL.com
+  void fetch_power_play_(GameSnapshot &g);
   // Minor league baseball, from the MLB Stats API.
   bool fetch_mlb_schedule_(const ::espn::Team *team, Schedule &out,
                            std::vector<::espn::Upcoming> *upcoming = nullptr, Schedule *last_final = nullptr);

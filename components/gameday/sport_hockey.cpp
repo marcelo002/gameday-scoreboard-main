@@ -1,6 +1,9 @@
 // Hockey's ticker and clock row; no ESPHome includes.
-// ESPN's NHL feed has no power play field. The board must not infer one from
-// penalties, because offsetting and coincidental minors would make it wrong.
+// Power plays from NHL.com; ESPN has none.
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+
 #include "espn_parse.h"
 
 namespace espn {
@@ -22,7 +25,71 @@ void hockey_from_event(JsonObjectConst ev, GameSnapshot &s) {
   s.nhl.series = str_or_empty(ev["competitions"][0]["series"]["summary"]);
 }
 
+void fill_nhl_score_filter(JsonDocument &f) {
+  JsonObject g = f["games"].add<JsonObject>();
+  g["awayTeam"]["abbrev"] = true;
+  g["homeTeam"]["abbrev"] = true;
+  JsonObject sit = g["situation"].to<JsonObject>();
+  sit["awayTeam"]["abbrev"] = true;
+  sit["awayTeam"]["situationDescriptions"] = true;
+  sit["homeTeam"]["abbrev"] = true;
+  sit["homeTeam"]["situationDescriptions"] = true;
+  sit["secondsRemaining"] = true;
+}
+
+static bool has_pp(JsonObjectConst side) {
+  for (JsonVariantConst d : side["situationDescriptions"].as<JsonArrayConst>())
+    if (d.is<const char *>() && strcmp(d.as<const char *>(), "PP") == 0)
+      return true;
+  return false;
+}
+
+bool nhl_pp_from_doc(JsonObjectConst root, GameSnapshot &s) {
+  s.nhl.pp_side = 0;
+  s.nhl.pp_secs = -1;
+  for (JsonObjectConst g : root["games"].as<JsonArrayConst>()) {
+    const std::string away = str_or_empty(g["awayTeam"]["abbrev"]), home = str_or_empty(g["homeTeam"]["abbrev"]);
+    const bool ours_away = nhl_abbr_match(s.team_abbr, away) && nhl_abbr_match(s.opp_abbr, home);
+    if (!ours_away && !(nhl_abbr_match(s.team_abbr, home) && nhl_abbr_match(s.opp_abbr, away)))
+      continue;
+    JsonObjectConst sit = g["situation"];
+    const int secs = sit["secondsRemaining"] | -1;
+    const bool away_pp = has_pp(sit["awayTeam"]), home_pp = has_pp(sit["homeTeam"]);
+    // One side only, with time left
+    if (away_pp == home_pp || secs <= 0)
+      return true;
+    s.nhl.pp_side = away_pp == ours_away ? 1 : 2;
+    s.nhl.pp_secs = secs;
+    return true;
+  }
+  return false;
+}
+
 }  // namespace detail
+
+bool nhl_abbr_match(const std::string &espn, const std::string &nhl) {
+  if (espn.empty() || nhl.empty())
+    return false;
+  const size_t n = std::min(espn.size(), nhl.size());
+  return espn.compare(0, n, nhl, 0, n) == 0;
+}
+
+std::string nhl_score_url(int64_t kickoff_epoch) {
+  int y, m, d;
+  detail::civil_from_epoch(kickoff_epoch - 5 * 3600, y, m, d);
+  char buf[48];
+  snprintf(buf, sizeof(buf), "https://api-web.nhle.com/v1/score/%04d-%02d-%02d", y, m, d);
+  return buf;
+}
+
+std::string hockey_power_play(const GameSnapshot &s) {
+  const Hockey &h = s.nhl;
+  if (s.state != GameState::IN || h.pp_side == 0 || h.pp_secs <= 0)
+    return "";
+  char buf[32];
+  snprintf(buf, sizeof(buf), " PP %d:%02d", h.pp_secs / 60, h.pp_secs % 60);
+  return (h.pp_side == 1 ? s.team_abbr : s.opp_abbr) + buf;
+}
 
 static bool shootout(const GameSnapshot &s) { return s.period >= 5 && !s.nhl.playoffs; }
 
@@ -97,6 +164,8 @@ std::string hockey_status_text(const GameSnapshot &s, const TickerOptions &o, co
   }
   if (o.clock)
     add_part(out, s.short_detail);
+  if (o.power_play)
+    add_part(out, hockey_power_play(s));
   if (o.last_play) {
     std::string play = s.last_play;
     // A fresh goal can arrive before its scorer: ", assists: N. Pionk (1)"
