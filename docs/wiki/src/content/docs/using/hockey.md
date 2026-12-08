@@ -27,7 +27,11 @@ An NHL team can show its playoff seed or its place in its division or conference
 - **Intermissions** show ESPN's words, like "End of 1st", and the ticker shows the series, or the records outside the playoffs. The clock comes back as soon as ESPN says the next period has started.
 - **The ticker** with the last play. Turn it off with **Last play** in the Ticker card. See [The ticker](/using/ticker/).
 
-The board doesn't show power plays. ESPN's NHL data has no power play field, and working one out from the penalties would be wrong when penalties offset.
+:::note[Coming in the next release]
+**Power plays** lead the ticker in NHL games, like **NYR PP 1:45**: the team on the power play and the time left in it. ESPN's NHL data has no power play field, so the panel reads it from NHL.com's live scores, which count offsetting and coincidental penalties the way the officials do. The time is as of the panel's last read, every 10 seconds while a period is on, along with ESPN's, so it can run up to about 10 seconds behind the arena clock. Each read is about 20 KB. A 5-on-3 reads the same, with the time until the first penalty ends. Turn it off with **Power play** in the Ticker card, which also stops those NHL.com reads. AHL and ECHL games have no power play line.
+
+Without the switch, or when NHL.com can't be reached, the board doesn't show power plays, since working one out from ESPN's penalties would be wrong when penalties offset.
+:::
 
 On a single 64x64 panel the clock takes the abbreviations' place during play, and there is no room for the records.
 

@@ -310,6 +310,7 @@ document.body.innerHTML = `
           <div class="ctl" data-sport="football"><label>Down and distance<small>Football: the down, yards to go and where the ball is.</small></label><button class="sw" data-set="down" aria-label="Down and distance"></button></div>
           <div class="ctl" data-sport="baseball"><label>Count and at-bat<small>Baseball: the count, outs, pitcher and batter.</small></label><button class="sw" data-set="count" aria-label="Count and at-bat"></button></div>
           <div class="ctl" data-sport="soccer"><label>Match stats<small>Soccer: goals, cards, possession and shots.</small></label><button class="sw" data-set="match" aria-label="Match stats"></button></div>
+          <div class="ctl" id="ppRow"><label>Power play<small>NHL: the team on the power play and its time left, from NHL.com.</small></label><button class="sw" data-set="pp" aria-label="Power play"></button></div>
           <div class="ctl"><label>Last play<small>ESPN's latest play in every sport. In soccer, the latest goal or card.</small></label><button class="sw" data-set="play" aria-label="Last play"></button></div>
           <div class="ctl" id="leadRow"><label>Game leaders<small>During play, the game's top stat lines from ESPN. A favorite player who leads is shown once, in the leaders' place.</small></label><button class="sw" data-set="lead" aria-label="Game leaders"></button></div>
           <div class="ctl" id="liveOddsRow"><label>Live odds<small>During play, ESPN's chance to win, since ESPN takes the line down at the start. Soccer: the live line and over/under.</small></label><button class="sw" data-set="liveodds" aria-label="Live odds"></button></div>
@@ -1275,8 +1276,9 @@ renderFavs();
 $("#favAdd").hidden = favKeys.length >= favMax();
 }
 $("#favSum").textContent = favKeys.length ? favKeys.length + " of " + favMax() : "";
-const sports = new Set([S.team].concat(S.favs || []).filter((t) => t && t.id).map((t) => t.l)
-.concat(S.live_auto ? [] : S.live || []).map(sportOf));
+const leagues = [S.team].concat(S.favs || []).filter((t) => t && t.id).map((t) => t.l)
+.concat(S.live_auto ? [] : S.live || []);
+const sports = new Set(leagues.map(sportOf));
 document.querySelectorAll("#tickerCtls .ctl[data-sport], #alertCtls .alertSport").forEach((row) => {
 row.hidden = row.dataset.sport === "players" ? S.players === undefined : sports.size > 0 && !sports.has(row.dataset.sport);
 });
@@ -1285,6 +1287,7 @@ const teamSports = ["football", "baseball", "basketball", "hockey"];
 $("#leadRow").hidden = S.lead == null || !played(teamSports);
 $("#liveOddsRow").hidden = S.liveodds == null || !played(teamSports.concat("soccer"));
 $("#othersRow").hidden = S.others == null || !played(teamSports.concat("soccer"));
+$("#ppRow").hidden = S.pp == null || (sports.size > 0 && !leagues.includes("nhl"));
 $("#alertCtls").hidden = $("#alertFavRow").hidden = S.alerts === undefined;
 $("#animRow").hidden = $("#animTryRow").hidden = S.anim === undefined;
 alertSws.forEach((sw, bit) => setOn(sw, ((S.alerts >>> bit) & 1) === 1, "aria-checked"));

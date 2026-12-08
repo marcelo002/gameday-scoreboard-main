@@ -101,6 +101,15 @@ NHL, recorded 2026-10-07 and 2026-10-08 UTC from the single-event endpoint
 | `event_nhl_final_2ot.json` | 401869781 OTT @ CAR, 2026 playoffs, Final/2OT 3-2 CAR, series line (recorded after the fact) |
 | `team_nhl_edm.json` | `.../hockey/nhl/teams/6` (next event is the EDM @ ANA game above) |
 
+NHL.com's scores for the power play, `https://api-web.nhle.com/v1/score/2026-12-07`,
+recorded 2026-12-08 ~02:14Z (19 KB each), cut to the fields the panel reads plus ids,
+scores, clocks and periods:
+
+| File | Source |
+| --- | --- |
+| `nhl_score_pp.json` | WSH @ VAN, 19:12 1st, VAN on a 5-on-4 power play with 1:52 left; NJD @ NYR and CBJ @ TBL at even strength |
+| `nhl_score_even.json` | The same day ~02:03Z: no power play anywhere, WSH @ VAN not started |
+
 `football_golden.txt` is written by the host tests (`GOLDEN_WRITE=1`) and
 pins football's output; see `golden_football.cpp`.
 

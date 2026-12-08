@@ -57,10 +57,15 @@ The Ticker card on the device page has a switch for each part. All of them start
 | **Down and distance** | Football: the down, yards to go and where the ball is, like "3rd & 4 at FIU 31". It starts with "RED ZONE" when the team with the ball is inside the 20. |
 | **Count and at-bat** | Baseball: the count, outs, pitcher and batter. |
 | **Match stats** | Soccer: goals, cards, possession and shots. |
+| **Power play** | NHL: the team on the power play and its time left, like "NYR PP 1:45". Coming in the next release. |
 | **Last play** | ESPN's latest play in every sport. In soccer, the latest goal or card. A very long play is cut short. |
 | **Pre-game odds and TV** | The line, over/under and TV channel before the start, in every league, when ESPN has them. For a golf tour, the purse before a tournament and the TV channel during it. For a racing series, the TV channel, before and during a race weekend. |
 
-These three, Down and distance, Count and at-bat and Match stats, are the game situation for their sport. Hockey, basketball, golf and racing have no situation line, so they have no switch of their own, and golf and racing have no last play either. The card only shows the switches for sports your panel follows, from your team, your favorites and the leagues you picked for Live games, so turning off football's line leaves baseball's count alone.
+:::note[Coming in the next release]
+**Power play** is the NHL's game situation, read from NHL.com, since ESPN has no power play data. See [Hockey](/using/hockey/#during-the-game).
+:::
+
+These three, Down and distance, Count and at-bat and Match stats, are the game situation for their sport. Basketball, golf and racing have no situation line, so they have no switch of their own, and golf and racing have no last play either. The card only shows the switches for sports your panel follows, from your team, your favorites and the leagues you picked for Live games, so turning off football's line leaves baseball's count alone.
 
 With every switch off during play, or in hockey and basketball with **Last play** off, the ticker shows the game's name, a playoff series, the venue and the TV channel, like **Hilton Coliseum | NBA TV**, so it never repeats the clock row. Only when ESPN sends none of those does it show ESPN's short status for the game, the same as the clock row, holding still when it fits.
 

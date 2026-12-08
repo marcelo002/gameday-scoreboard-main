@@ -436,6 +436,9 @@ void basketball_from_event(JsonObjectConst ev, GameSnapshot &s);
 // Hockey's extra filter fields and their parse (sport_hockey.cpp)
 void fill_hockey_filter(JsonObject ev);
 void hockey_from_event(JsonObjectConst ev, GameSnapshot &s);
+void fill_nhl_score_filter(JsonDocument &f);
+// False when the game isn't listed.
+bool nhl_pp_from_doc(JsonObjectConst root, GameSnapshot &s);
 // Football's field: the board's own game reads only.
 void fill_field_filter(JsonObject ev);
 void field_from_event(JsonObjectConst ev, GameSnapshot &s);
@@ -534,6 +537,18 @@ class StringReader {
 
 // Must be set before any parse runs, since the fetch task reads it unlocked.
 inline void set_json_allocator(ArduinoJson::Allocator *allocator) { detail::json_allocator_slot() = allocator; }
+
+// NHL.com's score list into s.nhl's power play.
+template<typename TInput> bool parse_nhl_power_play(TInput &input, GameSnapshot &s) {
+  JsonDocument filter(detail::json_allocator());
+  detail::fill_nhl_score_filter(filter);
+  JsonDocument doc(detail::json_allocator());
+  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
+                                              DeserializationOption::NestingLimit(20));
+  if (err)
+    return false;
+  return detail::nhl_pp_from_doc(doc.as<JsonObjectConst>(), s);
+}
 
 // Parses the team endpoint. `input` is anything ArduinoJson can read from:
 // a std::string, or a reader object with read() and readBytes().

@@ -4029,8 +4029,31 @@ bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &sch
   }
   ESP_LOGI(TAG, "Game: %s %s %d - %s %d [%s] (%u bytes)", ::espn::state_name(g.state), g.team_abbr.c_str(),
            g.team_score, g.opp_abbr.c_str(), g.opp_score, g.short_detail.c_str(), (unsigned) reader.total());
+  if (league == League::NHL && ::espn::clock_running(g) && this->ticker_power_play())
+    this->fetch_power_play_(g);
   out = std::move(g);
   return true;
+}
+
+// NHL.com, outside ESPN's refusal accounting; failure shows none.
+void GamedayComponent::fetch_power_play_(GameSnapshot &g) {
+  if (PsramTasks::cut_self())
+    return;
+  const std::string url = ::espn::nhl_score_url(g.kickoff_epoch);
+  std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}, {"Accept", "application/json"}};
+  auto container = this->http_->start(url.c_str(), "GET", std::string(), headers, {});
+  if (container == nullptr)
+    return;
+  if (container->status_code != 200) {
+    ESP_LOGW(TAG, "HTTP %d for %s", container->status_code, url.c_str());
+    container->end();
+    return;
+  }
+  ContainerReader reader(container, this->espn_bytes_);
+  const bool ok = ::espn::parse_nhl_power_play(reader, g);
+  container->end();
+  ESP_LOGD(TAG, "Power play: %s (%u bytes)", ok ? ::espn::hockey_power_play(g).c_str() : "game not listed",
+           (unsigned) reader.total());
 }
 
 // ---- Minor league baseball (MLB Stats API, source_mlbstats.h) ----------------
@@ -7121,6 +7144,7 @@ TickerOptions GamedayComponent::ticker_opts_(int view_w) const {
   opts.wide = (view_w > 0 ? view_w : this->board_px_()) >= 128;
   opts.leaders = this->ticker_leaders();
   opts.live_odds = this->ticker_live_odds();
+  opts.power_play = this->ticker_power_play();
   return opts;
 }
 
@@ -7902,6 +7926,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["lead"] = this->ticker_leaders();
   doc["liveodds"] = this->ticker_live_odds();
   doc["others"] = this->ticker_other_scores();
+  doc["pp"] = this->ticker_power_play();
   doc["play"] = this->ticker_last_play();
   doc["odds"] = this->ticker_odds();
   doc["opp"] = this->opponent_splashes();
@@ -8677,6 +8702,9 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
         break;
       case ::espn::SetKind::OTHERS:
         this->set_ticker_other_scores(op.on);
+        break;
+      case ::espn::SetKind::PP:
+        this->set_ticker_power_play(op.on);
         break;
       case ::espn::SetKind::PLAY:
         this->set_ticker_last_play(op.on);

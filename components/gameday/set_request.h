@@ -31,6 +31,7 @@ constexpr const char *kSetKeys[] = {"follow",    "team",       "mode",      "rot
                                     "play",      "odds",       "opp",       "panels",   "wiring",     "bootaddr",
                                     "lockon",    "release",    "collide",   "favs",     "today",      "live",
                                     "autoupd",   "count",      "match",     "lead",     "liveodds",   "others",
+                                    "pp",
                                     "beta",      "alerts",     "alertfav",
                                     "anim",      "watch",     "watchstay",  "watchmine", "standing", "clocksize",  "textsize",
                                     "sportview", "idle",      "idledim",    "night",     "nightstart", "nightend", "nightbri",
@@ -298,6 +299,7 @@ enum class SetKind : uint8_t {
   LEAD,         // on, game leaders during play
   LIVE_ODDS,    // on, chance to win or live line
   OTHERS,       // on, other live scores in the league
+  PP,           // on, hockey power play
 };
 
 struct TeamRef {
@@ -622,6 +624,8 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::LIVE_ODDS);
   if (k == "others")
     return on(SetKind::OTHERS);
+  if (k == "pp")
+    return on(SetKind::PP);
   if (k == "play")
     return on(SetKind::PLAY);
   if (k == "odds")

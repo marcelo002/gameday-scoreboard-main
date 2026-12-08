@@ -2220,6 +2220,7 @@ test("situation switches: one per sport the panel follows, each posting its own 
   await expect(sw("Down and distance")).toBeVisible();
   await expect(sw("Count and at-bat")).toBeVisible();
   await expect(sw("Match stats")).toBeVisible();
+  await expect(sw("Power play")).toBeVisible();
 
   // A Yankees panel with an Arsenal favorite: baseball and soccer, no football.
   await reset(request, {
@@ -2239,11 +2240,22 @@ test("situation switches: one per sport the panel follows, each posting its own 
   const st = await deviceState(request);
   expect([st.down, st.count, st.match]).toEqual([true, false, false]);
 
-  // Hockey only: no situation line, so no switch.
+  await expect(sw("Power play")).toBeHidden();
+
+  // NHL only: Power play is its situation switch.
   await reset(request, { team: { l: "nhl", id: 25, abbr: "ANA", name: "Anaheim Ducks" }, favs: [{}, {}, {}, {}] });
   await page.reload();
   await expect(page.locator("#tickerCtls .ctl[data-sport]:visible")).toHaveCount(0);
   await expect(sw("Last play")).toBeVisible();
+  await expect(sw("Power play")).toBeChecked();
+  await sw("Power play").click();
+  await expectSet(request, { pp: "0" });
+  expect((await deviceState(request)).pp).toBe(false);
+
+  // An AHL team alone: no power play line.
+  await reset(request, { team: { l: "ahl", id: 324, abbr: "SYR", name: "Syracuse Crunch" }, favs: [{}, {}, {}, {}] });
+  await page.reload();
+  await expect(sw("Power play")).toBeHidden();
 
   // Live games leagues picked by hand count too.
   await reset(request, { team: { l: "nhl", id: 25, abbr: "ANA", name: "Anaheim Ducks" }, favs: [{}, {}, {}, {}],
