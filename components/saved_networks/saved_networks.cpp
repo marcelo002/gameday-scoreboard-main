@@ -108,9 +108,15 @@ void SavedNetworks::apply_() {
   // Wi-Fi. init_sta() then makes room for the whole list and keeps the
   // index, and the front network goes back in at 0.
   w->set_sta(ap_at(0));
+#ifdef WIFI_NETWORK_COUNT
+  // Fixed-size list; set_sta() already filled slot 0
+  for (size_t i = 1; i < this->list_.count; i++)
+    w->add_sta(ap_at(i));
+#else
   w->init_sta(this->list_.count);
   for (size_t i = 0; i < this->list_.count; i++)
     w->add_sta(ap_at(i));
+#endif
   char names[NAMES_SIZE];
   names_to(this->list_, names, sizeof(names));
   ESP_LOGI(TAG, "Saved networks (%u), in order: %s", this->list_.count, names);

@@ -79,6 +79,10 @@ esp32:
       CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL: "16384"
       # No reserve: four panels' DMA buffer needs one block
       CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL: "0"
+    # Overrides lvgl_canvas_fx's esp-dsp 1.7.0; builds on ESP-IDF 6
+    components:
+      - name: espressif/esp-dsp
+        ref: 1.7.1
 
 esphome:
   name: "${name}"
