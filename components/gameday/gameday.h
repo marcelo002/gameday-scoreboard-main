@@ -630,7 +630,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t flags;
     uint8_t stay;         // tens of seconds; 0 = default minute
     uint8_t rot_pages;    // Rotating's pages, idle_rot_byte
-    uint8_t spare[1];
+    uint8_t rot_hi;       // idle_rot_hi: launches
   } __attribute__((packed));
   static_assert(sizeof(Prefs9) == 8, "Prefs9 keeps its size, or every alert setting resets");
   static constexpr uint8_t ALERT9_FAV = 1;      // only games with the team or a favorite
@@ -1564,6 +1564,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool ha_tiles_ready_() const;
   bool ha_drawing_{false};
   bool ha_draw_(const UpdateFields &f);
+  // The launch countdown over the board.
+  bool launch_cover_{false};
+  bool launch_want_(bool night) const;
   // A changed warning redraws the main board's ticker.
   void warn_check_(bool main_drawn);
   uint32_t warn_key_{0};

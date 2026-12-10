@@ -35,3 +35,4 @@ You control the panel from its **device page**, a web page the panel serves itse
 - [Stocks & Crypto](/using/markets/): up to eight stocks, funds, indexes and coins, on the main board or in the second area.
 - [Flight Tracker](/using/flights/): the planes flying near a spot you pick, on the main board or in the second area.
 - [Weather](/using/weather/): the weather at home, an animated radar, air quality and the National Weather Service's warnings, on the main board or in the second area.
+- [Rocket launches](/using/launches/): the next launch near you and a countdown before liftoff, with which way to look.

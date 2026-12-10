@@ -23,15 +23,16 @@ enum class IdleShow : uint8_t {
   FLIGHTS = 7,
   ROTATE = 8,  // Rotating: the picked pages in turn
   TEAMS = 9,   // Favorite teams summary
-  TILES = 10   // Home Assistant's tiles
+  TILES = 10,  // Home Assistant's tiles
+  LAUNCHES = 11  // the next rocket launch
 };
-constexpr int kIdleCount = 11;
+constexpr int kIdleCount = 12;
 
 // Weather, flights, teams, or all in turn.
 inline bool idle_shows_app(uint8_t show) {
   return show == (uint8_t) IdleShow::WEATHER || show == (uint8_t) IdleShow::FLIGHTS ||
          show == (uint8_t) IdleShow::ROTATE || show == (uint8_t) IdleShow::TEAMS ||
-         show == (uint8_t) IdleShow::TILES;
+         show == (uint8_t) IdleShow::TILES || show == (uint8_t) IdleShow::LAUNCHES;
 }
 
 // Rotating's pages, in the order they take turns.
@@ -42,15 +43,19 @@ constexpr uint8_t kRotClock = 8;
 constexpr uint8_t kRotScores = 16;
 constexpr uint8_t kRotLogo = 32;
 constexpr uint8_t kRotTiles = 64;
-constexpr uint8_t kRotAll = 127;
+constexpr uint8_t kRotAll = 127;  // the first byte's pages
+constexpr uint8_t kRotLaunches = 128;  // kept in a second byte
+constexpr uint8_t kRotEvery = 255;
 constexpr uint8_t kRotDefault = kRotWeather | kRotFlights | kRotTeams;
 // Saved with the top bit set; 0 is the default.
 constexpr uint8_t kRotSaved = 0x80;
-inline uint8_t idle_rot_pages(uint8_t saved) {
-  const uint8_t m = saved & kRotAll;
+// hi: the second byte, bit 0 for launches.
+inline uint8_t idle_rot_pages(uint8_t saved, uint8_t hi = 0) {
+  const uint8_t m = (uint8_t) ((saved & kRotAll) | ((hi & 1) ? kRotLaunches : 0));
   return (saved & kRotSaved) && m != 0 ? m : kRotDefault;
 }
 inline uint8_t idle_rot_byte(uint8_t pages) { return (uint8_t) (kRotSaved | (pages & kRotAll)); }
+inline uint8_t idle_rot_hi(uint8_t pages) { return (pages & kRotLaunches) ? 1 : 0; }
 
 // Minutes per page in turn; saved 0 is the default.
 constexpr int kIdleTurnDefault = 2;
@@ -149,6 +154,7 @@ inline IdleState idle_choice(uint8_t show, bool night, bool soon = false) {
     case IdleShow::ROTATE:
     case IdleShow::TEAMS:
     case IdleShow::TILES:
+    case IdleShow::LAUNCHES:
       s.view = night ? IdleView::CLOCK : soon ? IdleView::BOARD : IdleView::APP;
       break;
     case IdleShow::CLOCK:
