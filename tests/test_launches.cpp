@@ -237,6 +237,9 @@ void test_phases() {
   LCHECK(phase_line(l, Phase::NONE, kNet, nullptr, 0).empty());
 }
 
+// Rows above the board's 8-row ticker
+constexpr int kAbove = 64 - 8;
+
 void test_frames() {
   espn::app_env().local = eastern;
   Look look;
@@ -245,38 +248,38 @@ void test_frames() {
   for (int w : {64, 128}) {
     AppFrame f;
     page_frame(make("Falcon 9", kNet, Status::GO), kNet - 9 * 86400, w, 64, f);
-    LCHECK(fits(f, w, 64) && has_text(f, "FALCON 9") && has_text(f, "GO") && has_text(f, "in 9d 0h"));
-    LCHECK(has_text(f, "CCSFS SLC-40") && f.art.size() == 1);
+    LCHECK(fits(f, w, kAbove) && has_text(f, "FALCON 9") && has_text(f, "GO") && has_text(f, "in 9d 0h"));
+    LCHECK(!has_text(f, "CCSFS SLC-40") && f.ticker.find("CCSFS SLC-40") != std::string::npos && f.art.size() == 1);
     AppFrame m;
     page_frame(make("Falcon 9", kNet, Status::TBD, kPrecMonth), kRead, w, 64, m);
-    LCHECK(fits(m, w, 64) && has_text(m, "December") && has_text(m, "NET") && has_text(m, "TBD"));
+    LCHECK(fits(m, w, kAbove) && has_text(m, "December") && has_text(m, "NET") && has_text(m, "TBD"));
     // A long rocket name takes the mission's line
     AppFrame lng;
     page_frame(make("Falcon Heavy", kNet, Status::GO), kRead, w, 64, lng);
-    LCHECK(fits(lng, w, 64) && has_text(lng, "FALCON HEAVY"));
+    LCHECK(fits(lng, w, kAbove) && has_text(lng, "FALCON HEAVY"));
     const Phase ps[] = {Phase::COUNTDOWN, Phase::LAST, Phase::LIFTOFF, Phase::HOLD, Phase::SCRUB};
     const int64_t at[] = {kNet - 42 * 60 - 18, kNet - 9, kNet + 10, kNet - 300, kNet - 300};
     for (int i = 0; i < 5; i++) {
       AppFrame a, b;
       phase_frame(make("Falcon 9", kNet, Status::GO), ps[i], at[i], &look, kNet + 86400, w, 64, a);
       phase_frame(make("Falcon 9", kNet, Status::GO), ps[i], at[i], nullptr, 0, w, 64, b);
-      LCHECK(fits(a, w, 64) && fits(b, w, 64) && !a.texts.empty() && a.art.size() == 1);
+      LCHECK(fits(a, w, kAbove) && fits(b, w, kAbove) && !a.texts.empty() && a.art.size() == 1);
     }
     AppFrame c;
     phase_frame(make("Falcon 9", kNet, Status::GO), Phase::COUNTDOWN, kNet - 42 * 60 - 18, &look, 0, w, 64, c);
-    LCHECK(has_text(c, "T-42:18") && has_text(c, "GO  Look ENE"));
+    LCHECK(fits(c, w, kAbove) && has_text(c, "T-42:18") && has_text(c, "GO  Look ENE"));
     AppFrame hr;
     phase_frame(make("Falcon 9", kNet, Status::GO), Phase::COUNTDOWN, kNet - 3723, &look, 0, w, 64, hr);
-    LCHECK(fits(hr, w, 64) && has_text(hr, "T-1:02:03"));
+    LCHECK(fits(hr, w, kAbove) && has_text(hr, "T-1:02:03"));
     AppFrame last;
     phase_frame(make("Falcon 9", kNet, Status::GO), Phase::LAST, kNet - 9, &look, 0, w, 64, last);
-    LCHECK(has_text(last, "0:09") && has_text(last, "Look ENE"));
+    LCHECK(fits(last, w, kAbove) && has_text(last, "0:09") && has_text(last, "Look ENE"));
     AppFrame up;
     phase_frame(make("Falcon 9", kNet, Status::GO), Phase::LIFTOFF, kNet + 10, &look, 0, w, 64, up);
-    LCHECK(has_text(up, "LIFTOFF") && has_text(up, "52 mi away"));
+    LCHECK(fits(up, w, kAbove) && has_text(up, "LIFTOFF") && has_text(up, "52 mi away"));
     AppFrame sc;
     phase_frame(make("Falcon 9", kNet, Status::GO), Phase::SCRUB, kNet, &look, kNet + 86400, w, 64, sc);
-    LCHECK(has_text(sc, "SCRUB") && has_text(sc, "Sun 3:53AM"));
+    LCHECK(fits(sc, w, kAbove) && has_text(sc, "SCRUB") && has_text(sc, "Sun 3:53AM"));
   }
   espn::app_env().local = nullptr;
 }
