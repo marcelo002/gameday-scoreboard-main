@@ -266,6 +266,97 @@ logger:
 # No Home Assistant required: never reboot for lack of an API client.
 api:
   reboot_timeout: 0s
+  # Home Assistant's messages, timers and tiles (ha_pages.h)
+  # None show during the night hours
+  actions:
+    - action: show_message
+      description: Show a message on the panel for 10 seconds.
+      variables:
+        message:
+          type: string
+          description: Up to 64 characters.
+          example: "Washer done"
+      then:
+        - lambda: 'id(gameday_ctl).ha_message(message, 0, "", "");'
+    - action: show_styled_message
+      description: Show a message with an icon, a color and how long it stays.
+      variables:
+        message:
+          type: string
+          description: Up to 64 characters.
+          example: "Someone's at the door"
+        icon:
+          type: string
+          description: bell, door, washer, car, warning, check, info, timer, mail, trash, home or none.
+          example: "door"
+        color:
+          type: string
+          description: A name like red or green, or a hex color like "#FF8C1E".
+          example: "orange"
+        seconds:
+          type: int
+          description: How long it stays, up to 600. 0 for 10.
+          example: "15"
+      then:
+        - lambda: 'id(gameday_ctl).ha_message(message, seconds, color, icon);'
+    - action: clear_message
+      description: Take the message down, and any waiting behind it.
+      then:
+        - lambda: 'id(gameday_ctl).ha_clear_message();'
+    - action: show_timer
+      description: Count a timer down on the panel. 0 seconds shows it as done.
+      variables:
+        name:
+          type: string
+          description: Up to 12 characters.
+          example: "Pasta"
+        seconds:
+          type: int
+          description: Seconds left.
+          example: "480"
+        paused:
+          type: bool
+          description: Paused timers stand still.
+          example: "false"
+      then:
+        - lambda: 'id(gameday_ctl).ha_timer(name, seconds, paused);'
+    - action: clear_timer
+      description: Take a timer down. An empty name clears them all.
+      variables:
+        name:
+          type: string
+          example: "Pasta"
+      then:
+        - lambda: 'id(gameday_ctl).ha_clear_timer(name);'
+    - action: set_tile
+      description: Set one of the four tiles on the Home Assistant idle page.
+      variables:
+        slot:
+          type: int
+          description: 1 to 4.
+          example: "1"
+        label:
+          type: string
+          description: Up to 12 characters.
+          example: "Inside"
+        value:
+          type: string
+          description: Up to 12 characters.
+          example: "71°F"
+        color:
+          type: string
+          description: The value's color, a name or a hex color.
+          example: "white"
+      then:
+        - lambda: 'id(gameday_ctl).ha_tile(slot, label, value, color);'
+    - action: clear_tile
+      description: Empty one tile, or all of them with 0.
+      variables:
+        slot:
+          type: int
+          example: "1"
+      then:
+        - lambda: 'id(gameday_ctl).ha_clear_tile(slot);'
 
 ota:
   - platform: esphome

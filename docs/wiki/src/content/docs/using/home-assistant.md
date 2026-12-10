@@ -91,6 +91,64 @@ Game Status changes when a game starts, when someone scores and when it ends, no
 
 If you want room lighting to celebrate with the score, the separate [gameday-matrix](https://github.com/bharvey88/gameday-matrix) project does the same game tracking through a Home Assistant blueprint, using the same splash rules.
 
+## Messages, timers and tiles
+
+:::note[Coming in the next release]
+Home Assistant can put things on the panel too: a message from an automation, a timer counting down, and a page of values like the temperature inside. They come through **actions** the panel adds to Home Assistant. In **Settings → Automations & scenes**, or under **Developer tools → Actions**, they're listed as `esphome.` and the panel's name, like `esphome.gameday_2f6a70_show_message`.
+
+Nothing from Home Assistant shows during the [night hours](/using/brightness-and-clock/#night-hours): a message that comes in then is dropped, and a timer runs on without lighting the panel.
+
+### Messages
+
+| Action | What it does |
+| --- | --- |
+| `show_message` | Shows `message` (up to 64 characters) for 10 seconds. |
+| `show_styled_message` | The same, with an `icon` (bell, door, washer, car, warning, check, info, timer, mail, trash, home or none), a `color` (a name like red, green, blue, yellow, orange, purple, cyan, pink, gray or white, or a hex color like `#FF8C1E`) and `seconds`, up to 600 (0 for 10). |
+| `clear_message` | Takes the message down early, with any waiting behind it. |
+
+The message fills the board, icon on top, in the biggest letters that fit it. Up to four wait their turn; a fifth drops the oldest, and the same text again replaces itself instead of showing twice. While a game you follow is on, or a big play has the board, the message goes in the ticker instead, for at least 30 seconds, and the score stays up. A message covers whatever the board shows, another display like Weather too, and the panel goes back to it afterwards.
+
+For example, an automation for a doorbell:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.front_door_ding
+    to: "on"
+actions:
+  - action: esphome.gameday_2f6a70_show_styled_message
+    data:
+      message: Someone's at the door
+      icon: door
+      color: orange
+      seconds: 15
+```
+
+### Timers
+
+`show_timer` counts a timer down: its `name` (up to 12 characters), the `seconds` left and whether it's `paused`. The panel counts on its own clock, so Home Assistant only calls it when the timer starts, pauses or changes. With 0 seconds it shows **DONE**, flashing, for 30 seconds. `clear_timer` takes one down by name, or every one with an empty name.
+
+A running timer fills the board in big digits, like `12:34`, with its name above; a paused one stands still in yellow. Two at once share the board, the one ending first on top. While a game you follow is on, the board keeps the game, and a timer that ends says so in the ticker, like "Pasta done".
+
+The easiest way to show a timer helper is the blueprint. It follows one timer: it shows it when it starts, holds it while it's paused, shows DONE when it finishes and takes it down when it's cancelled.
+
+[![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FApolloAutomation%2Fgameday-scoreboard-main%2Fblob%2Fmain%2Fdocs%2Fwiki%2Fpublic%2Fblueprints%2Fpanel-timer.yaml)
+
+Voice assistant timers ("set a timer for 10 minutes") aren't timer helpers, so the blueprint can't follow them.
+
+### Tiles
+
+`set_tile` fills one of four tiles: its `slot` (1 to 4), a `label` and a `value` (up to 12 characters each) and the value's `color`. `clear_tile` empties one, or all four with slot 0.
+
+The tiles have their own page. Pick **Home Assistant** for the [idle display](/using/modes/#when-nothing-is-on-the-idle-display), or turn it on under **Rotating**. One tile shows in big digits; two, three or four share the board, each with its label above its value. The panel keeps the tiles until it restarts, and skips the page while Home Assistant isn't connected or hasn't sent one.
+
+The blueprint keeps up to four entities on the tiles. It sends them when one changes, when Home Assistant starts and every 15 minutes, so a panel that restarted gets them back.
+
+[![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FApolloAutomation%2Fgameday-scoreboard-main%2Fblob%2Fmain%2Fdocs%2Fwiki%2Fpublic%2Fblueprints%2Fpanel-tiles.yaml)
+
+Both blueprints ask for the panel's name as it appears in its actions: for `esphome.gameday_2f6a70_show_timer`, it's `gameday_2f6a70`.
+:::
+
 ## On your network
 
 The panel treats your home network as trusted: Home Assistant, the app and the device page all connect without a password. Anyone on your Wi-Fi can change its settings. Don't expose it to the internet.

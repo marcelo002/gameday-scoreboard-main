@@ -3377,6 +3377,25 @@ test("the idle display offers weather and flights, their timing, and dark at nig
   await expect(page.locator("#idleTurnRow")).toBeHidden();
   await expect(page.locator("#idleSoonRow")).toBeVisible();
 
+  // Home Assistant's tiles: alone, or a page in Rotating.
+  await expect(idle.locator('option[value="10"]')).toHaveText("Home Assistant");
+  await idle.selectOption("10");
+  await expectSet(request, { idle: "10" });
+  await expect(page.locator("#idleHint")).toContainText("Home Assistant sends");
+  await expect(page.locator("#idleHome")).toBeHidden();
+  await reset(request, { idle: 8, idlepages: 1 });
+  await page.reload();
+  await page.getByRole("switch", { name: "Home Assistant in Rotating" }).click();
+  await expectSet(request, { idlepages: "65" });
+  await reset(request, { idle: 8, idle_view: "tiles" });
+  await page.reload();
+  await expect(page.locator("#idleNow")).toContainText("the Home Assistant tiles");
+  // Firmware without them: no choice.
+  await reset(request, { idle: 8, ha: null });
+  await page.reload();
+  await expect(page.locator("#rotPgHa")).toBeHidden();
+  await expect(idle.locator('option[value="10"]')).toHaveAttribute("hidden", "");
+
   // No home yet: the page says so.
   await reset(request, { idle: 7 });
   await page.reload();

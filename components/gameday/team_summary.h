@@ -22,11 +22,17 @@ struct IdlePick {
 };
 
 // Rotating: each picked page turn_s, each team team_s.
+// tiles: Home Assistant's tiles have one set.
 inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty, int64_t now, int turn_s, int teams,
-                          int team_s, uint8_t pages = kRotDefault) {
+                          int team_s, uint8_t pages = kRotDefault, bool tiles = false) {
   IdlePick p;
   if (!idle_shows_app(show))
     return p;
+  if (show == (uint8_t) IdleShow::TILES) {
+    if (tiles)
+      p.view = IdleView::TILES;
+    return p;
+  }
   if (turn_s < 1)
     turn_s = 1;
   if (team_s < 1)
@@ -45,9 +51,11 @@ inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty,
   const bool flights = home && (pages & kRotFlights) && display_has(mask, (int) Display::FLIGHTS);
   if (!(pages & kRotTeams))
     teams = 0;
-  // Turns: weather, flights, teams, clock, scores, logo.
-  const IdleView kViews[3] = {IdleView::CLOCK, IdleView::SCORES, IdleView::LOGO};
-  const uint8_t kBits[3] = {kRotClock, kRotScores, kRotLogo};
+  // Turns: weather, flights, teams, tiles, clock, scores, logo.
+  const IdleView kViews[4] = {IdleView::TILES, IdleView::CLOCK, IdleView::SCORES, IdleView::LOGO};
+  const uint8_t kBits[4] = {kRotTiles, kRotClock, kRotScores, kRotLogo};
+  if (!tiles)
+    pages = (uint8_t) (pages & ~kRotTiles);
   int64_t total = (weather ? turn_s : 0) + (flights ? turn_s : 0) + (int64_t) (teams > 0 ? teams : 0) * team_s;
   for (uint8_t b : kBits)
     if (pages & b)
@@ -77,7 +85,7 @@ inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty,
     }
     at -= (int64_t) teams * team_s;
   }
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 4; i++) {
     if (!(pages & kBits[i]))
       continue;
     if (at < turn_s) {

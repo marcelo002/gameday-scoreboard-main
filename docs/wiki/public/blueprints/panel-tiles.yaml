@@ -1,0 +1,83 @@
+blueprint:
+  name: Keep the Game Day Scoreboard's tiles up to date
+  description: >-
+    Shows up to four entities on the panel's Home Assistant page, each with a
+    label, and sends them again whenever one changes, when Home Assistant
+    starts and every 15 minutes, so a panel that restarted gets them back.
+    Pick Home Assistant for the panel's idle display, or turn it on under
+    Rotating, on the device page.
+  domain: automation
+  source_url: https://github.com/ApolloAutomation/gameday-scoreboard-main/blob/main/docs/wiki/public/blueprints/panel-tiles.yaml
+  input:
+    panel:
+      name: Panel
+      description: >-
+        The panel's name in its actions. For esphome.gameday_2f6a70_set_tile,
+        enter gameday_2f6a70.
+      selector:
+        text: {}
+    entities:
+      name: Entities
+      description: Up to four, in the order they show.
+      selector:
+        entity:
+          multiple: true
+    labels:
+      name: Labels
+      description: >-
+        Up to 12 characters each, separated by commas, like "Inside, Solar".
+        Leave one empty for the entity's own name.
+      default: ""
+      selector:
+        text: {}
+    color:
+      name: Color
+      description: The values' color, a name like white or green, or a hex color like "#FF8C1E".
+      default: white
+      selector:
+        text: {}
+
+mode: queued
+max: 4
+
+variables:
+  panel: !input panel
+  entities: !input entities
+  labels_in: !input labels
+  color: !input color
+  labels: "{{ (labels_in.split(',') | map('trim') | list) if labels_in else [] }}"
+
+triggers:
+  - trigger: state
+    entity_id: !input entities
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: "/15"
+
+actions:
+  - repeat:
+      for_each: "{{ entities[:4] }}"
+      sequence:
+        - variables:
+            i: "{{ repeat.index }}"
+            raw: "{{ states(repeat.item) }}"
+            unit: "{{ state_attr(repeat.item, 'unit_of_measurement') or '' }}"
+            num: "{{ raw | float(none) }}"
+            label: >-
+              {{ labels[i - 1] if labels | length >= i and labels[i - 1] else state_attr(repeat.item, 'friendly_name') }}
+            value: >-
+              {% if num is not none %}{% set r = num | round(1) %}{{ r | int if r == r | int else r }}{{ unit if unit in ['°F', '°C', '%'] else (' ' ~ unit if unit else '') }}{% else %}{{ raw | capitalize }}{% endif %}
+        - action: "esphome.{{ panel }}_set_tile"
+          data:
+            slot: "{{ i }}"
+            label: "{{ label }}"
+            value: "{{ value }}"
+            color: "{{ color }}"
+  # Slots past the entities empty
+  - repeat:
+      for_each: "{{ range(entities[:4] | length + 1, 5) | list }}"
+      sequence:
+        - action: "esphome.{{ panel }}_clear_tile"
+          data:
+            slot: "{{ repeat.item }}"

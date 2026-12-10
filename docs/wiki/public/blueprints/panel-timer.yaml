@@ -1,0 +1,87 @@
+blueprint:
+  name: Show a timer on the Game Day Scoreboard
+  description: >-
+    Counts a timer helper down on the panel while it runs, holds it while it's
+    paused, shows DONE for 30 seconds when it ends, and takes it down when it's
+    cancelled. The panel shows nothing during its night hours.
+  domain: automation
+  source_url: https://github.com/ApolloAutomation/gameday-scoreboard-main/blob/main/docs/wiki/public/blueprints/panel-timer.yaml
+  input:
+    panel:
+      name: Panel
+      description: >-
+        The panel's name in its actions. For esphome.gameday_2f6a70_show_timer,
+        enter gameday_2f6a70.
+      selector:
+        text: {}
+    timer:
+      name: Timer
+      selector:
+        entity:
+          domain: timer
+    label:
+      name: Name on the panel
+      description: Up to 12 characters. Leave it empty for the timer's own name.
+      default: ""
+      selector:
+        text: {}
+
+mode: queued
+
+variables:
+  panel: !input panel
+  timer: !input timer
+  label_in: !input label
+  label: "{{ label_in if label_in else state_attr(timer, 'friendly_name') }}"
+
+triggers:
+  - trigger: state
+    entity_id: !input timer
+    to:
+      - active
+      - paused
+    id: state
+  - trigger: state
+    entity_id: !input timer
+    attribute: finishes_at
+    id: state
+  - trigger: event
+    event_type: timer.finished
+    event_data:
+      entity_id: !input timer
+    id: finished
+  - trigger: event
+    event_type: timer.cancelled
+    event_data:
+      entity_id: !input timer
+    id: cancelled
+
+actions:
+  - choose:
+      - conditions: "{{ trigger.id == 'finished' }}"
+        sequence:
+          - action: "esphome.{{ panel }}_show_timer"
+            data:
+              name: "{{ label }}"
+              seconds: 0
+              paused: false
+      - conditions: "{{ trigger.id == 'cancelled' }}"
+        sequence:
+          - action: "esphome.{{ panel }}_clear_timer"
+            data:
+              name: "{{ label }}"
+      - conditions: "{{ is_state(timer, 'active') }}"
+        sequence:
+          - action: "esphome.{{ panel }}_show_timer"
+            data:
+              name: "{{ label }}"
+              seconds: >-
+                {{ [(as_timestamp(state_attr(timer, 'finishes_at')) - as_timestamp(now())) | round(0) | int, 1] | max }}
+              paused: false
+      - conditions: "{{ is_state(timer, 'paused') }}"
+        sequence:
+          - action: "esphome.{{ panel }}_show_timer"
+            data:
+              name: "{{ label }}"
+              seconds: "{{ (state_attr(timer, 'remaining') | as_timedelta).total_seconds() | int }}"
+              paused: true

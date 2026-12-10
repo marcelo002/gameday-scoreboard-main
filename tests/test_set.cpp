@@ -726,7 +726,8 @@ void test_parse_set() {
   SCHECK(parse_set("idle", "5", op, kFavMax) && op.kind == SetKind::IDLE && op.value == (int) IdleShow::LOGO,
          "idle 5 is the Team logo");
   SCHECK(parse_set("idle", "8", op, kFavMax) && op.value == (int) IdleShow::ROTATE, "idle 8 is weather and flights");
-  SCHECK(!parse_set("idle", "10", op, kFavMax), "idle 10 is past the choices");
+  SCHECK(parse_set("idle", "10", op, kFavMax) && op.value == (int) IdleShow::TILES, "idle 10 is the tiles");
+  SCHECK(!parse_set("idle", "11", op, kFavMax), "idle 11 is past the choices");
   SCHECK(parse_set("nightdark", "1", op, kFavMax) && op.kind == SetKind::NIGHT_DARK && op.on, "nightdark 1");
   SCHECK(parse_set("idleturn", "0", op, kFavMax) && op.kind == SetKind::IDLE_TURN && op.value == 1, "idleturn clamps up");
   SCHECK(parse_set("idlesoon", "-3", op, kFavMax) && op.kind == SetKind::IDLE_SOON && op.value == 0, "idlesoon 0 is never");
