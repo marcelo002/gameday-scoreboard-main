@@ -31,6 +31,9 @@
 #include <esp_ota_ops.h>
 #include <esp_system.h>
 #endif
+#ifdef USE_API
+#include "esphome/components/api/api_server.h"
+#endif
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
 #include "esphome/components/saved_networks/saved_networks.h"
 #endif
@@ -1755,6 +1758,7 @@ void GamedayComponent::loop() {
     this->idle_tick_ms_ = millis();
     this->idle_tick_();
   }
+  this->ha_tick_();
   this->apps_redraw_();
   // The finals rotation turns its cards on its own clock, fetch or no fetch.
   if ((this->recap_on_ || this->scores_wanted_()) && !this->demo_playing_())
@@ -2452,6 +2456,178 @@ void GamedayComponent::set_idle_pages(int pages) {
   this->idle_changed_(false);
 }
 
+// ---- Home Assistant's pages (ha_pages.h) ----------------------------------
+
+void GamedayComponent::ha_message(const std::string &text, int seconds, const std::string &color,
+                                  const std::string &icon) {
+  // No messages at night
+  if (this->idle_.night) {
+    ESP_LOGI(TAG, "Home Assistant message dropped: night hours");
+    return;
+  }
+  ::espn::HaMessage m;
+  m.text = panel_text(text);
+  m.seconds = (uint16_t) std::max(0, std::min(seconds, ::espn::kHaSecondsMax));
+  m.color = ::espn::ha_color(color, 0xFFFFFF);
+  m.icon = ::espn::ha_icon(icon);
+  ESP_LOGI(TAG, "Home Assistant message: %s", m.text.c_str());
+  const bool first = this->ha_.front() == nullptr || this->ha_.front()->text == m.text;
+  this->ha_.message(std::move(m));
+  this->ha_update_(first);
+}
+
+void GamedayComponent::ha_clear_message() {
+  this->ha_.clear_messages();
+  this->ha_update_(true);
+}
+
+void GamedayComponent::ha_timer(const std::string &name, int seconds, bool paused) {
+  if (!this->clock_set_())
+    return;
+  const std::string n = panel_text(name);
+  ESP_LOGI(TAG, "Home Assistant timer %s: %d s%s", n.c_str(), seconds, paused ? ", paused" : "");
+  this->ha_.set_timer(n, seconds, paused, (int64_t) this->time_->timestamp_now());
+  this->ha_second_ = 0;
+  this->ha_update_(true);
+}
+
+void GamedayComponent::ha_clear_timer(const std::string &name) {
+  this->ha_.clear_timer(panel_text(name));
+  this->ha_update_(true);
+}
+
+void GamedayComponent::ha_tile(int slot, const std::string &label, const std::string &value,
+                               const std::string &color) {
+  ::espn::HaTile t;
+  t.label = panel_text(label);
+  t.value = panel_text(value);
+  t.color = ::espn::ha_color(color, 0xFFFFFF);
+  const int before = this->ha_.tile_count();
+  if (!this->ha_.set_tile(slot, std::move(t)))
+    return;
+  if (this->idle_view_ == ::espn::IdleView::TILES || before == 0)
+    this->emit_({});
+}
+
+void GamedayComponent::ha_clear_tile(int slot) {
+  if (this->ha_.clear_tile(slot))
+    this->emit_({});
+}
+
+bool GamedayComponent::ha_tiles_ready_() const {
+#ifdef USE_API
+  // Stale once Home Assistant is gone
+  if (api::global_api_server == nullptr || !api::global_api_server->is_connected())
+    return false;
+#endif
+  return this->ha_.tile_count() > 0;
+}
+
+::espn::HaCover GamedayComponent::ha_want_(bool &ticker) const {
+  ticker = false;
+  if (this->demo_playing_() || !this->clock_set_() || this->idle_.night)
+    return ::espn::HaCover::NONE;
+  const ::espn::HaCover c = ::espn::ha_cover(this->ha_);
+  if (c == ::espn::HaCover::NONE)
+    return c;
+  // A game holds the board: the ticker instead
+  if (this->idle_busy_() || ::espn::splash_up(millis(), this->splash_ms_, this->splash_stay_ms_)) {
+    uint32_t color = 0;
+    ticker = !::espn::ha_ticker_text(this->ha_, (int64_t) this->time_->timestamp_now(), color).empty();
+    return ::espn::HaCover::NONE;
+  }
+  return c;
+}
+
+__attribute__((noinline)) void GamedayComponent::ha_update_(bool redraw) {
+  bool ticker = false;
+  const ::espn::HaCover c = this->ha_want_(ticker);
+  const bool changed = c != this->ha_cover_ || ticker != this->ha_ticker_;
+  if (changed)
+    ESP_LOGI(TAG, "Home Assistant: %s", c == ::espn::HaCover::MESSAGE ? "message"
+                                        : c == ::espn::HaCover::TIMER ? "timer"
+                                        : ticker                      ? "in the ticker"
+                                                                      : "off");
+  this->ha_cover_ = c;
+  this->ha_ticker_ = ticker;
+  if (changed || (redraw && (c != ::espn::HaCover::NONE || ticker))) {
+    this->emit_({});
+    this->rebuild_state_(&this->last_fields_);
+    return;
+  }
+  // The timer's seconds
+  if (c == ::espn::HaCover::TIMER) {
+    const int64_t now = (int64_t) this->time_->timestamp_now();
+    if (now != this->ha_second_) {
+      this->ha_second_ = now;
+      UpdateFields &f = this->last_fields_;
+      f.quiet = true;
+      this->draw_(f);
+      f.quiet = false;
+    }
+  }
+}
+
+__attribute__((noinline)) void GamedayComponent::ha_tick_() {
+  const uint32_t ms = millis();
+  if (ms - this->ha_tick_ms_ < 250)
+    return;
+  this->ha_tick_ms_ = ms;
+  bool redraw = false;
+  // Nothing waits for the morning
+  if (this->idle_.night && this->ha_.waiting() > 0) {
+    this->ha_.clear_messages();
+    redraw = true;
+  }
+  if (this->clock_set_() && this->ha_.timer_tick((int64_t) this->time_->timestamp_now()))
+    redraw = true;
+  if (this->ha_.message_tick(ms, this->ha_cover_ == ::espn::HaCover::MESSAGE || this->ha_ticker_, this->ha_ticker_))
+    redraw = true;
+  if (redraw)
+    this->rebuild_state_(&this->last_fields_);
+  this->ha_update_(redraw);
+}
+
+__attribute__((noinline)) bool GamedayComponent::ha_draw_(const UpdateFields &f) {
+  UpdateFields hf;
+  if (!this->ha_fields_(hf))
+    return false;
+  hf.quiet = f.quiet;
+  hf.ha_status_text = f.ha_status_text;
+  hf.ha_last_play = f.ha_last_play;
+  this->ha_drawing_ = true;
+  this->draw_(hf);
+  this->ha_drawing_ = false;
+  return true;
+}
+
+bool GamedayComponent::ha_fields_(UpdateFields &f) {
+  const int w = this->board_px_(), h = this->board_h_();
+  const int64_t now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+  ::espn::AppFrame fr;
+  const ::espn::HaMessage *m = this->ha_.front();
+  if (this->ha_cover_ == ::espn::HaCover::MESSAGE && m != nullptr)
+    ::espn::ha_message_frame(*m, w, h, fr);
+  else if (this->ha_cover_ == ::espn::HaCover::TIMER)
+    ::espn::ha_timer_frame(this->ha_.timers(), now, w, h, fr);
+  if (!::espn::app_frame_board(fr))
+    return false;
+  this->frame_fields_(fr, nullptr, ::espn::Display::GAMEDAY, w, h, f, LogoCache::MAIN, now);
+  return f.board;
+}
+
+bool GamedayComponent::ha_tiles_fields_(UpdateFields &f) {
+  if (!this->ha_tiles_ready_())
+    return false;
+  ::espn::AppFrame fr;
+  const int w = this->board_px_(), h = this->board_h_();
+  if (!::espn::ha_tiles_frame(this->ha_.tiles(), w, h, fr))
+    return false;
+  this->frame_fields_(fr, nullptr, ::espn::Display::GAMEDAY, w, h, f, LogoCache::MAIN,
+                      this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0);
+  return f.board;
+}
+
 void GamedayComponent::set_idle_team(int seconds) {
   const uint8_t b = (uint8_t) ::espn::team_page_seconds((uint8_t) std::max(0, std::min(seconds, 255)));
   if (b == ::espn::team_page_seconds(this->idle_prefs_.team_s))
@@ -2868,7 +3044,7 @@ bool GamedayComponent::idle_update_() {
     const ::espn::IdlePick p =
         ::espn::idle_pick(in.show, slots.mask(), home, empty, now, 60 * ::espn::idle_turn_minutes(this->idle_prefs_.turn),
                           (int) teams.size(), ::espn::team_page_seconds(this->idle_prefs_.team_s),
-                          ::espn::idle_rot_pages(this->prefs9_.rot_pages));
+                          ::espn::idle_rot_pages(this->prefs9_.rot_pages), this->ha_tiles_ready_());
     pick = p.app;
     if (p.team >= 0 && p.team < (int) teams.size()) {
       team = teams[p.team];
@@ -7119,6 +7295,15 @@ void GamedayComponent::idle_fields_(UpdateFields &f) {
     }
     v = ::espn::IdleView::CLOCK;
   }
+  if (v == ::espn::IdleView::TILES) {
+    if (this->ha_tiles_fields_(out)) {
+      out.ha_status_text = std::move(f.ha_status_text);
+      out.ha_last_play = std::move(f.ha_last_play);
+      f = std::move(out);
+      return;
+    }
+    v = ::espn::IdleView::CLOCK;
+  }
   // The display draws; the page gets the clock.
   if (v == ::espn::IdleView::APP)
     v = ::espn::IdleView::CLOCK;
@@ -7345,6 +7530,9 @@ bool GamedayComponent::logo_hold_done_() {
 }
 
 void GamedayComponent::draw_(const UpdateFields &f) {
+  // Home Assistant's message or timer covers it
+  if (!this->ha_drawing_ && this->ha_cover_ != ::espn::HaCover::NONE && this->ha_draw_(f))
+    return;
   if (this->logo_held_) {
     ESP_LOGD(TAG, "Board held %u ms for its logos", (unsigned) (millis() - this->logo_hold_ms_));
     this->logo_held_ = false;
@@ -7366,6 +7554,12 @@ std::string GamedayComponent::ticker_warning_(uint32_t &color) const {
   if (!this->clock_set_())
     return "";
   const int64_t now = (int64_t) this->time_->timestamp_now();
+  // Home Assistant's message, while a game holds the board
+  if (this->ha_ticker_) {
+    std::string m = ::espn::ha_ticker_text(this->ha_, now, color);
+    if (!m.empty())
+      return panel_text(m);
+  }
   for (::espn::App *a : ::espn::app_slots().app) {
     std::string w = a != nullptr ? a->ticker_warning(now, color) : std::string();
     if (!w.empty())
@@ -8000,6 +8194,10 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["idlesoon"] = ::espn::idle_soon_minutes(this->idle_prefs_.soon);
   doc["idleteam"] = ::espn::team_page_seconds(this->idle_prefs_.team_s);
   doc["idlepages"] = ::espn::idle_rot_pages(this->prefs9_.rot_pages);
+  JsonObject ha = doc["ha"].to<JsonObject>();
+  ha["tiles"] = this->ha_.tile_count();
+  ha["timers"] = this->ha_.timers().size();
+  ha["messages"] = this->ha_.waiting();
   doc["idle_view"] = this->idle_view_ == ::espn::IdleView::APP && this->idle_app_ != ::espn::Display::GAMEDAY
                          ? ::espn::display_key(this->idle_app_)
                          : ::espn::idle_view_key(this->idle_view_);

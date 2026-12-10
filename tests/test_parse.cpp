@@ -4051,6 +4051,7 @@ int run_app_poll_tests(int &checks);     // test_app_polls.cpp
 int run_request_size_tests(int &checks);  // test_request_size.cpp
 int run_landmark_tests(int &checks);      // defined in test_landmarks.cpp
 int run_sky_tests(int &checks);           // defined in test_sky.cpp
+int run_ha_tests(int &checks);            // defined in test_ha_pages.cpp
 int run_boot_brand_tests(int &checks);    // defined in test_boot_brand.cpp
 
 static void test_logo_lru() {
@@ -9192,7 +9193,7 @@ static void test_idle_state() {
   // A byte from a newer firmware: the mode's own board.
   in.clock_valid = true;
   in.minute = 12 * 60;
-  in.show = 10;
+  in.show = (uint8_t) kIdleCount;
   CHECK(idle_state(in).view == IdleView::BOARD);
   CHECK(std::string(idle_view_key(IdleView::BOARD)).empty());
   CHECK_EQ(std::string(idle_view_key(IdleView::TODAY)), std::string("today"));
@@ -9962,6 +9963,7 @@ int main() {
   failures += run_request_size_tests(checks);
   failures += run_landmark_tests(checks);
   failures += run_sky_tests(checks);
+  failures += run_ha_tests(checks);
   failures += run_boot_brand_tests(checks);
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

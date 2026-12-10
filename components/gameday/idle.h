@@ -22,14 +22,16 @@ enum class IdleShow : uint8_t {
   WEATHER = 6,
   FLIGHTS = 7,
   ROTATE = 8,  // Rotating: the picked pages in turn
-  TEAMS = 9    // Favorite teams summary
+  TEAMS = 9,   // Favorite teams summary
+  TILES = 10   // Home Assistant's tiles
 };
-constexpr int kIdleCount = 10;
+constexpr int kIdleCount = 11;
 
 // Weather, flights, teams, or all in turn.
 inline bool idle_shows_app(uint8_t show) {
   return show == (uint8_t) IdleShow::WEATHER || show == (uint8_t) IdleShow::FLIGHTS ||
-         show == (uint8_t) IdleShow::ROTATE || show == (uint8_t) IdleShow::TEAMS;
+         show == (uint8_t) IdleShow::ROTATE || show == (uint8_t) IdleShow::TEAMS ||
+         show == (uint8_t) IdleShow::TILES;
 }
 
 // Rotating's pages, in the order they take turns.
@@ -39,7 +41,8 @@ constexpr uint8_t kRotTeams = 4;
 constexpr uint8_t kRotClock = 8;
 constexpr uint8_t kRotScores = 16;
 constexpr uint8_t kRotLogo = 32;
-constexpr uint8_t kRotAll = 63;
+constexpr uint8_t kRotTiles = 64;
+constexpr uint8_t kRotAll = 127;
 constexpr uint8_t kRotDefault = kRotWeather | kRotFlights | kRotTeams;
 // Saved with the top bit set; 0 is the default.
 constexpr uint8_t kRotSaved = 0x80;
@@ -95,7 +98,7 @@ constexpr int kNightEndDefault = 7 * 60;
 constexpr int kNightBrightnessDefault = 20;
 
 // Views map to offseason.h (CLOCK) and recap.h (SCORES).
-enum class IdleView : uint8_t { BOARD = 0, CLOCK, SCORES, TODAY, LOGO, APP, TEAMS };
+enum class IdleView : uint8_t { BOARD = 0, CLOCK, SCORES, TODAY, LOGO, APP, TEAMS, TILES };
 
 struct IdleState {
   IdleView view{IdleView::BOARD};
@@ -145,6 +148,7 @@ inline IdleState idle_choice(uint8_t show, bool night, bool soon = false) {
     case IdleShow::FLIGHTS:
     case IdleShow::ROTATE:
     case IdleShow::TEAMS:
+    case IdleShow::TILES:
       s.view = night ? IdleView::CLOCK : soon ? IdleView::BOARD : IdleView::APP;
       break;
     case IdleShow::CLOCK:
@@ -421,6 +425,8 @@ inline const char *idle_view_key(IdleView v) {
       return "app";
     case IdleView::TEAMS:
       return "teams";
+    case IdleView::TILES:
+      return "tiles";
     default:
       return "";
   }

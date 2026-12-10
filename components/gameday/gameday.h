@@ -33,6 +33,7 @@
 #include "field.h"
 #include "follow.h"
 #include "guard.h"
+#include "ha_pages.h"
 #include "health.h"
 #include "hotspot.h"
 #include "idle.h"
@@ -433,6 +434,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_idle_pages(int pages);
   void set_idle_soon(int minutes);
   void set_idle_team(int seconds);
+  // Home Assistant's actions (ha_pages.h).
+  void ha_message(const std::string &text, int seconds, const std::string &color, const std::string &icon);
+  void ha_clear_message();
+  void ha_timer(const std::string &name, int seconds, bool paused);
+  void ha_clear_timer(const std::string &name);
+  void ha_tile(int slot, const std::string &label, const std::string &value, const std::string &color);
+  void ha_clear_tile(int slot);
   // The idle or night cap is darker than want.
   bool idle_dimmed(uint8_t want) const {
     return ::espn::idle_caps(want, this->idle_, this->idle_prefs_.night_bri, this->idle_prefs_.dim, this->night_.on);
@@ -1542,6 +1550,20 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void app_redraw_(::espn::Display d, bool timed = false);
   // A display's warning for every ticker; "" for none
   std::string ticker_warning_(uint32_t &color) const;
+  // Home Assistant's messages, timers and tiles.
+  ::espn::HaPages ha_;
+  ::espn::HaCover ha_cover_{::espn::HaCover::NONE};
+  bool ha_ticker_{false};       // in the ticker: a game holds the board
+  int64_t ha_second_{0};        // the timer's last drawn second
+  uint32_t ha_tick_ms_{0};
+  void ha_tick_();
+  void ha_update_(bool redraw);  // the cover now; redraws on a change
+  ::espn::HaCover ha_want_(bool &ticker) const;
+  bool ha_fields_(UpdateFields &f);
+  bool ha_tiles_fields_(UpdateFields &f);
+  bool ha_tiles_ready_() const;
+  bool ha_drawing_{false};
+  bool ha_draw_(const UpdateFields &f);
   // A changed warning redraws the main board's ticker.
   void warn_check_(bool main_drawn);
   uint32_t warn_key_{0};
