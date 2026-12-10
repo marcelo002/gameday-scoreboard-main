@@ -58,9 +58,10 @@ enum class SplitShow : uint8_t {
   F1 = 6,
   MARKETS = 7,
   FLIGHTS = 8,
-  WEATHER = 9
+  WEATHER = 9,
+  LAUNCHES = 10
 };
-constexpr int kSplitCount = 10;
+constexpr int kSplitCount = 11;
 static_assert((int) SplitShow::GAMEDAY + kDisplayCount == kSplitCount, "a SplitShow per display, in Display order");
 static_assert((int) SplitShow::F1 == (int) SplitShow::GAMEDAY + (int) Display::F1, "SplitShow follows Display");
 static_assert((int) SplitShow::FLIGHTS == (int) SplitShow::GAMEDAY + (int) Display::FLIGHTS, "SplitShow follows Display");
@@ -697,7 +698,7 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     // At least one page; unknown bits refused.
     op.kind = SetKind::IDLE_PAGES;
     op.value = read_int(v);
-    return op.value >= 1 && op.value <= kRotAll;
+    return op.value >= 1 && op.value <= kRotEvery;
   }
   if (k == "idlesoon") {
     op.kind = SetKind::IDLE_SOON;
@@ -731,9 +732,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return true;
   }
   if (k == "split") {
-    // One digit only: the page sends just its choices.
+    // Plain digits only: the page sends just its choices.
     op.kind = SetKind::SPLIT;
-    op.value = v.size() == 1 && v[0] >= '0' && v[0] < '0' + kSplitCount ? v[0] - '0' : -1;
+    const bool digits = (v.size() == 1 || (v.size() == 2 && v[0] != '0')) &&
+                        v.find_first_not_of("0123456789") == std::string::npos;
+    const int n = digits ? (v.size() == 1 ? v[0] - '0' : (v[0] - '0') * 10 + (v[1] - '0')) : -1;
+    op.value = n < kSplitCount ? n : -1;
     return op.value >= 0;
   }
   if (k == "full")

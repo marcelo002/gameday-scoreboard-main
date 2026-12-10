@@ -12,6 +12,7 @@
 #include <strings.h>
 #include <vector>
 
+#include "app_launches.h"
 #include "flights.h"
 #include "logo_lru.h"
 #include "panel_text.h"
@@ -85,7 +86,7 @@ bool boot_was_planned() { return ::espn::boot_log_valid(boot_log) && boot_log.pl
 static const char *const USER_AGENT = ::espn::kUserAgent;
 // Log names, indexed by Source.
 static const char *const HOST_NAMES[::espn::kSourceCount] = {"ESPN", "MLB", "HockeyTech", "F1", "Markets", "Flights",
-                                                                     "Weather"};
+                                                                     "Weather", "Launches"};
 
 static const uint32_t MINUTE = 60 * 1000;
 static const uint32_t SCHEDULE_INTERVAL = 6 * 60 * MINUTE;
@@ -2448,10 +2449,11 @@ void GamedayComponent::set_idle_turn(int minutes) {
 }
 
 void GamedayComponent::set_idle_pages(int pages) {
-  const uint8_t b = ::espn::idle_rot_byte((uint8_t) pages);
-  if (::espn::idle_rot_pages(b) == ::espn::idle_rot_pages(this->prefs9_.rot_pages))
+  const uint8_t b = ::espn::idle_rot_byte((uint8_t) pages), hi = ::espn::idle_rot_hi((uint8_t) pages);
+  if (::espn::idle_rot_pages(b, hi) == ::espn::idle_rot_pages(this->prefs9_.rot_pages, this->prefs9_.rot_hi))
     return;
   this->prefs9_.rot_pages = b;
+  this->prefs9_.rot_hi = hi;
   this->save_prefs9_();
   this->idle_changed_(false);
 }
@@ -2539,33 +2541,53 @@ bool GamedayComponent::ha_tiles_ready_() const {
   return c;
 }
 
+bool GamedayComponent::launch_want_(bool night) const {
+  const ::espn::App *a = ::espn::app_slots().get(::espn::Display::LAUNCHES);
+  if (a == nullptr || this->demo_playing_() || !this->clock_set_())
+    return false;
+  const auto *l = static_cast<const ::launch::LaunchesApp *>(a);
+  if (l->phase((int64_t) this->time_->timestamp_now()) == ::launch::Phase::NONE)
+    return false;
+  if (night && !l->light_at_night())
+    return false;
+  // A splash first; a game unless it takes over
+  if (::espn::splash_up(millis(), this->splash_ms_, this->splash_stay_ms_))
+    return false;
+  return !this->idle_busy_() || l->takeover_in_game();
+}
+
 __attribute__((noinline)) void GamedayComponent::ha_update_(bool redraw) {
   bool ticker = false;
   const ::espn::HaCover c = this->ha_want_(ticker);
-  const bool changed = c != this->ha_cover_ || ticker != this->ha_ticker_;
+  const bool lc = this->launch_want_(this->idle_.night);
+  const bool changed = c != this->ha_cover_ || ticker != this->ha_ticker_ || lc != this->launch_cover_;
   if (changed)
-    ESP_LOGI(TAG, "Home Assistant: %s", c == ::espn::HaCover::MESSAGE ? "message"
-                                        : c == ::espn::HaCover::TIMER ? "timer"
-                                        : ticker                      ? "in the ticker"
-                                                                      : "off");
+    ESP_LOGI(TAG, "Cover: %s", c == ::espn::HaCover::MESSAGE ? "message"
+                               : c == ::espn::HaCover::TIMER ? "timer"
+                               : ticker                      ? "message in the ticker"
+                               : lc                          ? "launch countdown"
+                                                             : "off");
   this->ha_cover_ = c;
   this->ha_ticker_ = ticker;
+  this->launch_cover_ = lc;
   if (changed || (redraw && (c != ::espn::HaCover::NONE || ticker))) {
     this->emit_({});
     this->rebuild_state_(&this->last_fields_);
     return;
   }
-  // The timer's seconds
-  if (c == ::espn::HaCover::TIMER) {
-    const int64_t now = (int64_t) this->time_->timestamp_now();
-    if (now != this->ha_second_) {
-      this->ha_second_ = now;
-      UpdateFields &f = this->last_fields_;
-      f.quiet = true;
-      this->draw_(f);
-      f.quiet = false;
-    }
+  // Each second: the countdowns and the ticker's line
+  const int64_t now = (int64_t) this->time_->timestamp_now();
+  if (now == this->ha_second_)
+    return;
+  this->ha_second_ = now;
+  if (c == ::espn::HaCover::TIMER || (c == ::espn::HaCover::NONE && lc)) {
+    UpdateFields &f = this->last_fields_;
+    f.quiet = true;
+    this->draw_(f);
+    f.quiet = false;
   }
+  if (::espn::app_slots().get(::espn::Display::LAUNCHES) != nullptr)
+    this->warn_check_(false);
 }
 
 __attribute__((noinline)) void GamedayComponent::ha_tick_() {
@@ -2603,6 +2625,13 @@ __attribute__((noinline)) bool GamedayComponent::ha_draw_(const UpdateFields &f)
 
 bool GamedayComponent::ha_fields_(UpdateFields &f) {
   const int w = this->board_px_(), h = this->board_h_();
+  // No message or timer: the launch countdown
+  if (this->ha_cover_ == ::espn::HaCover::NONE) {
+    if (!this->launch_cover_)
+      return false;
+    this->app_fields_(::espn::Display::LAUNCHES, w, h, f, LogoCache::MAIN);
+    return f.board;
+  }
   const int64_t now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   ::espn::AppFrame fr;
   const ::espn::HaMessage *m = this->ha_.front();
@@ -2859,7 +2888,7 @@ bool GamedayComponent::summary_wanted_() const {
   const uint8_t show = this->idle_prefs_.idle;
   return this->favorites_mode_() &&
          ((show == (uint8_t) ::espn::IdleShow::ROTATE &&
-           (::espn::idle_rot_pages(this->prefs9_.rot_pages) & ::espn::kRotTeams)) ||
+           (::espn::idle_rot_pages(this->prefs9_.rot_pages, this->prefs9_.rot_hi) & ::espn::kRotTeams)) ||
           show == (uint8_t) ::espn::IdleShow::TEAMS);
 }
 
@@ -3040,11 +3069,13 @@ bool GamedayComponent::idle_update_() {
     const int64_t now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
     const ::espn::App *fa = slots.get(::espn::Display::FLIGHTS);
     const bool empty = fa != nullptr && fa->idle_skip(now);
+    const ::espn::App *la = slots.get(::espn::Display::LAUNCHES);
     const std::vector<int> teams = this->summary_teams_(now);
     const ::espn::IdlePick p =
         ::espn::idle_pick(in.show, slots.mask(), home, empty, now, 60 * ::espn::idle_turn_minutes(this->idle_prefs_.turn),
                           (int) teams.size(), ::espn::team_page_seconds(this->idle_prefs_.team_s),
-                          ::espn::idle_rot_pages(this->prefs9_.rot_pages), this->ha_tiles_ready_());
+                          ::espn::idle_rot_pages(this->prefs9_.rot_pages, this->prefs9_.rot_hi), this->ha_tiles_ready_(),
+                          la != nullptr && !la->idle_skip(now));
     pick = p.app;
     if (p.team >= 0 && p.team < (int) teams.size()) {
       team = teams[p.team];
@@ -3075,6 +3106,9 @@ bool GamedayComponent::idle_update_() {
   // A busy display stays lit at night.
   if (mv == ::espn::MainView::APP && s.night)
     s.dark = false;
+  // So does the launch countdown, if allowed
+  if ((s.night || s.dim) && this->launch_want_(s.night))
+    s.dark = s.dim = false;
   const bool main_changed = mv != this->main_view_ || pick_changed;
   this->main_view_ = mv;
   // Deferred: emit_ may be deep in fav_choose_.
@@ -7531,7 +7565,7 @@ bool GamedayComponent::logo_hold_done_() {
 
 void GamedayComponent::draw_(const UpdateFields &f) {
   // Home Assistant's message or timer covers it
-  if (!this->ha_drawing_ && this->ha_cover_ != ::espn::HaCover::NONE && this->ha_draw_(f))
+  if (!this->ha_drawing_ && (this->ha_cover_ != ::espn::HaCover::NONE || this->launch_cover_) && this->ha_draw_(f))
     return;
   if (this->logo_held_) {
     ESP_LOGD(TAG, "Board held %u ms for its logos", (unsigned) (millis() - this->logo_hold_ms_));
@@ -8193,7 +8227,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["idleturn"] = ::espn::idle_turn_minutes(this->idle_prefs_.turn);
   doc["idlesoon"] = ::espn::idle_soon_minutes(this->idle_prefs_.soon);
   doc["idleteam"] = ::espn::team_page_seconds(this->idle_prefs_.team_s);
-  doc["idlepages"] = ::espn::idle_rot_pages(this->prefs9_.rot_pages);
+  doc["idlepages"] = ::espn::idle_rot_pages(this->prefs9_.rot_pages, this->prefs9_.rot_hi);
   JsonObject ha = doc["ha"].to<JsonObject>();
   ha["tiles"] = this->ha_.tile_count();
   ha["timers"] = this->ha_.timers().size();

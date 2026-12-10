@@ -5321,6 +5321,86 @@ test("the Weather card says what the panel has", async ({ page, request }) => {
   await expect(page.locator("#splitNow")).toHaveText("Showing Weather.");
 });
 
+// ---- Rocket launches (components/gameday/app_launches.h) --------------------
+const ROCKET_DISPLAYS = [
+  { id: 0, key: "gameday", name: "Game Day", split: 5 },
+  { id: 5, key: "launches", name: "Rocket Launches", split: 10 },
+];
+const NEXT_LAUNCH = { rocket: "Falcon 9", mission: "Amazon Leo", site: "CCSFS", pad: "SLC-40", net: 1797670380,
+                      timed: true, when: "Sat 3:53AM", st: "GO", dir: "E", dist: 48, unit: "mi" };
+
+test("the Rocket launches card sets the site, the countdown and the switches", async ({ page, request }) => {
+  await reset(request, {});
+  await page.goto("/");
+  await expect(page.locator("#rocketCard")).toBeHidden();
+  await reset(request, { displays: ROCKET_DISPLAYS });
+  await page.reload();
+  const card = page.locator("#rocketCard");
+  await expect(card).toBeVisible();
+  await card.evaluate((d) => { d.open = true; });
+  await expect(page.locator("#rocketNow")).toContainText("The panel reads the schedule when the page first shows");
+  const site = page.getByRole("combobox", { name: "Launch site" });
+  await expect(site.locator("option")).toHaveCount(5);
+  await expect(site).toHaveValue("0");
+  await site.selectOption({ label: "California: Vandenberg" });
+  await expectSet(request, { lsite: "1" });
+  const lead = page.getByRole("combobox", { name: "Countdown on the board" });
+  await expect(lead).toHaveValue("0");
+  await lead.selectOption("60");
+  await expectSet(request, { llead: "60" });
+  await page.getByRole("combobox", { name: "During a game" }).selectOption("1");
+  await expectSet(request, { lgame: "1" });
+  await page.getByRole("combobox", { name: "After liftoff, show for" }).selectOption("10");
+  await expectSet(request, { lafter: "10" });
+  const go = page.getByRole("switch", { name: "Only launches that are Go" });
+  await expect(go).toHaveAttribute("aria-checked", "true");
+  await go.click();
+  await expectSet(request, { lgo: "0" });
+  await expect(go).toHaveAttribute("aria-checked", "false");
+  const night = page.getByRole("switch", { name: "Light the panel at night" });
+  await expect(night).toHaveAttribute("aria-checked", "true");
+  await night.click();
+  await expectSet(request, { lnight: "0" });
+  const day = page.getByRole("switch", { name: "Launch day in the ticker" });
+  await day.click();
+  await expectSet(request, { lday: "1" });
+  await expect(day).toHaveAttribute("aria-checked", "true");
+  const s = await deviceState(request);
+  expect(s.launches).toMatchObject({ site: 1, lead: 60, game: true, after: 10, go: false, night: false, day: true });
+});
+
+test("the Rocket launches card says what comes next", async ({ page, request }) => {
+  await reset(request, { displays: ROCKET_DISPLAYS, launches: { status: "ok", next: NEXT_LAUNCH } });
+  await page.goto("/");
+  await expect(page.locator("#rocketSum")).toHaveText("Falcon 9 \u00b7 Sat 3:53AM");
+  await expect(page.locator("#rocketNow")).toHaveText("Next: Falcon 9, Amazon Leo from CCSFS SLC-40, Sat 3:53AM, GO. "
+    + "48 miles E of home. Pick a time under Countdown on the board to have it take over before liftoff.");
+  await reset(request, { displays: ROCKET_DISPLAYS, launches: { status: "ok", lead: 30, phase: "countdown", next: NEXT_LAUNCH } });
+  await page.reload();
+  await expect(page.locator("#rocketNow")).toContainText("The countdown is on now. The countdown starts 30 minutes before liftoff.");
+  await reset(request, { displays: ROCKET_DISPLAYS, launches: { status: "failing" } });
+  await page.reload();
+  await expect(page.locator("#rocketNow")).toHaveText("Can't reach the launch schedule right now. The panel keeps trying.");
+  // The idle display and Rotating offer it
+  await reset(request, { displays: ROCKET_DISPLAYS, idle: 8, idlepages: 1 });
+  await page.reload();
+  const idle = page.locator("#idle");
+  await expect(idle.locator('option[value="11"]')).toHaveText("Rocket launches");
+  await page.getByRole("switch", { name: "Rocket launches in Rotating" }).click();
+  await expectSet(request, { idlepages: "129" });
+  await idle.selectOption("11");
+  await expectSet(request, { idle: "11" });
+  await expect(page.locator("#idleHint")).toContainText("The next rocket launch");
+  await reset(request, { displays: ROCKET_DISPLAYS, idle: 11, idle_view: "launches" });
+  await page.reload();
+  await expect(page.locator("#idleNow")).toContainText("Showing the next rocket launch");
+  // Firmware without it: no choice
+  await reset(request, { idle: 8 });
+  await page.reload();
+  await expect(page.locator("#rotPgRocket")).toBeHidden();
+  await expect(idle.locator('option[value="11"]')).toHaveAttribute("hidden", "");
+});
+
 // ---- Map landmarks: the project site's files, from the browser -------------
 const LAND_FS = require("fs");
 const LAND_PATH = require("path");

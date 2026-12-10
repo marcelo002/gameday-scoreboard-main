@@ -117,6 +117,7 @@ The settings, in the order the page shows them:
 | **Night brightness** (Night hours) | The brightness during the night hours, 1 to 255. Starts at 20. A Brightness change during the night hours lasts until they end. See [Night hours](/using/brightness-and-clock/#night-hours). |
 | Flight Tracker | **Home location**, **Within** and your own receiver. See [The Flight Tracker card](#the-flight-tracker-card). |
 | Weather | The same home and **Weather warnings in the ticker**. See [The Weather card](#the-weather-card). |
+| Rocket launches | The launch site, the countdown and its switches. Coming in the next release. See [Rocket launches](/using/launches/). |
 | **Only today's games** (Favorites) | The Favorite teams playlist skips favorites that aren't playing today. |
 | Favorites list | Up to 16 teams in priority order. Move a team up or down, or remove it. The first four are buttons 1 to 4 on a WizMote. |
 | Favorite players | Up to 16 players. See [The Favorite players card](#the-favorite-players-card). |

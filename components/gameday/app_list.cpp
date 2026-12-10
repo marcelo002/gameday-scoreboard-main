@@ -2,6 +2,7 @@
 #include "apps.h"
 
 #include "app_f1.h"
+#include "app_launches.h"
 #include "app_flights.h"
 #include "app_markets.h"
 #include "app_weather.h"
@@ -14,6 +15,7 @@ void register_apps(AppSlots &slots) {
   app_register(slots, app_new<MarketsApp>());
   app_register(slots, app_new<::flights::FlightsApp>());
   app_register(slots, app_new<::wx::WeatherApp>());
+  app_register(slots, app_new<::launch::LaunchesApp>());
 }
 
 }  // namespace espn

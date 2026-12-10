@@ -301,8 +301,9 @@ int add_text(AppFrame &f, int x, int y, int w, uint32_t color, const std::string
 // The biggest font s fits w in, at most top.
 BoardFont fit_font(const std::string &s, int w, BoardFont top) {
   static const BoardFont kOrder[] = {BoardFont::S32, BoardFont::S24, BoardFont::S16, BoardFont::S12, BoardFont::S8};
+  const bool big = esphome::gameday::big_glyphs(s);
   for (BoardFont f : kOrder) {
-    if ((int) f > (int) top)
+    if ((int) f > (int) top || ((int) f >= (int) BoardFont::S24 && !big))
       continue;
     if ((int) ulen(s) * font_px(f) <= w)
       return f;

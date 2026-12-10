@@ -137,6 +137,12 @@ FLIGHT_LIMITS = {k: int(v) for k, v in re.findall(r"static const \w+ (k\w+) = (\
 WEATHER_H = (REPO / "components/gameday/app_weather.h").read_text(encoding="utf-8")
 WEATHER_SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kWeatherSetKeys\[\] = \{(.*?)\};", WEATHER_H, re.S).group(1)))
 WEATHER_ID = int(DISPLAY_IDS["WEATHER"])
+# Rocket Launches' own keys (app_launches.h)
+LAUNCH_H = (REPO / "components/gameday/app_launches.h").read_text(encoding="utf-8")
+LAUNCH_SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kLaunchSetKeys\[\] = \{(.*?)\};", LAUNCH_H, re.S).group(1)))
+LAUNCH_ID = int(DISPLAY_IDS["LAUNCHES"])
+LAUNCH_SITES = re.findall(r'\{"\w+", "([^"]+)", "[0-9,]*"\}',
+                          (REPO / "components/gameday/launches.cpp").read_text(encoding="utf-8"))
 COORDS_RE = re.compile(r"[ \t]*([+-]?)([0-9]{1,3})(?:\.([0-9]*))?(?:[ \t]*,[ \t]*|[ \t]+)"
                        r"([+-]?)([0-9]{1,3})(?:\.([0-9]*))?[ \t]*\Z")
 
@@ -150,6 +156,31 @@ def flights_doc():
 def weather_doc():
     """WeatherApp::state()'s settings: the ticker switch (0 or 1) and the units."""
     return {"ticker": 0, "hide": 0, "units": "imperial"}
+
+
+def launches_doc():
+    """LaunchesApp::state()'s settings, as a fresh panel has them."""
+    return {"site": 0, "lead": 0, "after": 5, "go": True, "game": False, "night": True, "day": False,
+            "sites": list(LAUNCH_SITES), "status": "waiting"}
+
+
+def launches_set(k, v):
+    """LaunchesApp::set(): bad values are refused and change nothing."""
+    l = STATE.setdefault("launches", launches_doc())
+    if k == "lsite":
+        if re.fullmatch(r"[0-9]{1,3}", v, re.ASCII) and int(v) < len(LAUNCH_SITES):
+            if int(v) != l["site"]:
+                l.pop("next", None)
+                l["status"] = "waiting"
+            l["site"] = int(v)
+    elif k == "llead":
+        if re.fullmatch(r"[0-9]{1,3}", v, re.ASCII) and int(v) in (0, 10, 30, 60, 120):
+            l["lead"] = int(v)
+    elif k == "lafter":
+        if re.fullmatch(r"[0-9]{1,3}", v, re.ASCII) and int(v) in (2, 5, 10):
+            l["after"] = int(v)
+    elif v in ("0", "1"):
+        l[{"lgo": "go", "lgame": "game", "lnight": "night", "lday": "day"}[k]] = v == "1"
 
 
 def parse_coords(v):
@@ -216,7 +247,7 @@ def set_keys():
     """handle_set_()'s keys: kSetKeys, then each display's the firmware has."""
     ids = display_ids()
     return SET_KEYS + (MARKET_KEYS if MARKETS in ids else ()) + (FLIGHT_SET_KEYS if FLIGHTS_ID in ids else ()) + \
-        (WEATHER_SET_KEYS if WEATHER_ID in ids else ())
+        (WEATHER_SET_KEYS if WEATHER_ID in ids else ()) + (LAUNCH_SET_KEYS if LAUNCH_ID in ids else ())
 
 
 def display_doc(d):
@@ -461,6 +492,8 @@ INITIAL["displays"] = [display_doc(0)]
 INITIAL["flights"] = flights_doc()
 # Weather settings; resets may add status, temp and alerts
 INITIAL["weather"] = weather_doc()
+# Rocket launch settings; resets may add a next launch
+INITIAL["launches"] = launches_doc()
 
 
 def web_server_option(key):
@@ -567,6 +600,8 @@ def reset_state(overrides):
         STATE["flights"] = {**flights_doc(), **overrides["flights"]}
     if isinstance(overrides.get("weather"), dict):
         STATE["weather"] = {**weather_doc(), **overrides["weather"]}
+    if isinstance(overrides.get("launches"), dict):
+        STATE["launches"] = {**launches_doc(), **overrides["launches"]}
     # rotate and rotatesec are one setting
     if isinstance(overrides.get("rotate"), int) and "rotatesec" not in overrides:
         STATE["rotatesec"] = clamp(overrides["rotate"], "kRotateMinMinutes", "kRotateMaxMinutes") * 60
@@ -1075,8 +1110,8 @@ def apply_set(kv):
             if 0 <= atoi(v) < WIRING_COUNT:
                 STATE["wiring"] = atoi(v)
         elif k == "split":
-            # One ASCII digit; never a display the firmware lacks.
-            if re.fullmatch(r"[0-9]", v, re.ASCII) and int(v) < LIMITS["kSplitCount"] and \
+            # Plain digits; never a display the firmware lacks.
+            if re.fullmatch(r"[0-9]|[1-9][0-9]", v, re.ASCII) and int(v) < LIMITS["kSplitCount"] and \
                     (int(v) < SPLIT_GAMEDAY or int(v) - SPLIT_GAMEDAY in display_ids()):
                 STATE["split"] = int(v)
         elif k == "display":
@@ -1122,7 +1157,7 @@ def apply_set(kv):
         elif k == "idleteam":
             STATE["idleteam"] = min(LIMITS["kTeamPageMax"], max(LIMITS["kTeamPageMin"], atoi(v)))
         elif k == "idlepages":
-            if 1 <= atoi(v) <= 127:
+            if 1 <= atoi(v) <= 255:
                 STATE["idlepages"] = atoi(v)
         elif k in MARKET_KEYS:
             markets_set(k, v)
@@ -1131,6 +1166,8 @@ def apply_set(kv):
         elif k == "wxhide":
             if re.fullmatch(r"[0-9]{1,2}", v, re.ASCII) and int(v) < 63:
                 STATE.setdefault("weather", weather_doc())["hide"] = int(v)
+        elif k in LAUNCH_SET_KEYS:
+            launches_set(k, v)
         elif k in WEATHER_SET_KEYS:
             if v in ("0", "1"):
                 STATE.setdefault("weather", weather_doc())["ticker"] = int(v)

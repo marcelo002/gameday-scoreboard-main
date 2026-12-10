@@ -42,8 +42,10 @@ void test_displays() {
   ACHECK(std::string(display_name(Display::FLIGHTS)) == "Flight Tracker");
   ACHECK(std::string(display_key(Display::WEATHER)) == "weather");
   ACHECK(std::string(display_name(Display::WEATHER)) == "Weather");
+  ACHECK(std::string(display_key(Display::LAUNCHES)) == "launches");
+  ACHECK(std::string(display_name(Display::LAUNCHES)) == "Rocket Launches");
   // Saved bytes: a display the firmware lacks shows Game Day.
-  ACHECK(display_has(kGameDayOnly, 0) && !display_has(kGameDayOnly, 1) && !display_has(0xFF, 5));
+  ACHECK(display_has(kGameDayOnly, 0) && !display_has(kGameDayOnly, 1) && !display_has(0xFF, 6));
   ACHECK(!display_has(0xFF, -1));
   {
     // The idle display's pick: weather, flights or in turn.
@@ -78,7 +80,8 @@ void test_displays() {
   ACHECK(display_source(Display::MARKETS) == Source::MARKETS);
   ACHECK(display_source(Display::FLIGHTS) == Source::FLIGHTS);
   ACHECK(display_source(Display::WEATHER) == Source::WEATHER);
-  ACHECK((size_t) Source::WEATHER + 1 == kSourceCount && kGameSourceCount == 3);
+  ACHECK(display_source(Display::LAUNCHES) == Source::LAUNCHES);
+  ACHECK((size_t) Source::LAUNCHES + 1 == kSourceCount && kGameSourceCount == 3);
 }
 
 void test_main_view() {
@@ -110,14 +113,16 @@ void test_split_values() {
   ACHECK(!area_app(SplitShow::GAMEDAY, d) && area_app(SplitShow::F1, d) && d == Display::F1);
   for (int s = 0; s <= 5; s++)
     ACHECK(split_allowed(s, kGameDayOnly));
-  ACHECK(!split_allowed(6, kGameDayOnly) && !split_allowed(10, 0xFF) && !split_allowed(-1, 0xFF));
+  ACHECK(!split_allowed(6, kGameDayOnly) && !split_allowed(11, 0xFF) && !split_allowed(-1, 0xFF));
   ACHECK(split_allowed(7, 0b101) && !split_allowed(6, 0b101));
   SetOp op;
   ACHECK(parse_set("display", "3", op, 16) && op.kind == SetKind::MAIN_DISPLAY && op.value == 3);
   ACHECK(parse_set("display", "4", op, 16) && op.value == 4);
-  ACHECK(!parse_set("display", "5", op, 16) && !parse_set("display", "", op, 16));
+  ACHECK(parse_set("display", "5", op, 16) && op.value == 5);
+  ACHECK(!parse_set("display", "6", op, 16) && !parse_set("display", "", op, 16));
   ACHECK(!parse_set("display", "01", op, 16) && !parse_set("display", "1 ", op, 16));
-  ACHECK(parse_set("split", "9", op, 16) && op.value == 9 && !parse_set("split", "10", op, 16));
+  ACHECK(parse_set("split", "9", op, 16) && op.value == 9 && parse_set("split", "10", op, 16) && op.value == 10);
+  ACHECK(!parse_set("split", "11", op, 16) && !parse_set("split", "01", op, 16) && !parse_set("split", "1x", op, 16));
   bool listed = false;
   for (const char *k : kSetKeys)
     listed = listed || std::string(k) == "display";

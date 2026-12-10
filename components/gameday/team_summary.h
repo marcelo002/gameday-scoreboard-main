@@ -23,8 +23,9 @@ struct IdlePick {
 
 // Rotating: each picked page turn_s, each team team_s.
 // tiles: Home Assistant's tiles have one set.
+// launches: a launch to show.
 inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty, int64_t now, int turn_s, int teams,
-                          int team_s, uint8_t pages = kRotDefault, bool tiles = false) {
+                          int team_s, uint8_t pages = kRotDefault, bool tiles = false, bool launches = false) {
   IdlePick p;
   if (!idle_shows_app(show))
     return p;
@@ -49,14 +50,16 @@ inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty,
   }
   const bool weather = home && (pages & kRotWeather) && display_has(mask, (int) Display::WEATHER);
   const bool flights = home && (pages & kRotFlights) && display_has(mask, (int) Display::FLIGHTS);
+  const bool rockets = launches && (pages & kRotLaunches) && display_has(mask, (int) Display::LAUNCHES);
   if (!(pages & kRotTeams))
     teams = 0;
-  // Turns: weather, flights, teams, tiles, clock, scores, logo.
+  // Turns: weather, flights, launches, teams, tiles, clock, scores, logo.
   const IdleView kViews[4] = {IdleView::TILES, IdleView::CLOCK, IdleView::SCORES, IdleView::LOGO};
   const uint8_t kBits[4] = {kRotTiles, kRotClock, kRotScores, kRotLogo};
   if (!tiles)
     pages = (uint8_t) (pages & ~kRotTiles);
-  int64_t total = (weather ? turn_s : 0) + (flights ? turn_s : 0) + (int64_t) (teams > 0 ? teams : 0) * team_s;
+  int64_t total = (weather ? turn_s : 0) + (flights ? turn_s : 0) + (rockets ? turn_s : 0) +
+                  (int64_t) (teams > 0 ? teams : 0) * team_s;
   for (uint8_t b : kBits)
     if (pages & b)
       total += turn_s;
@@ -74,6 +77,13 @@ inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty,
     if (at < turn_s) {
       // No planes nearby: Weather's turn.
       p.app = sky_empty && weather ? Display::WEATHER : Display::FLIGHTS;
+      return p;
+    }
+    at -= turn_s;
+  }
+  if (rockets) {
+    if (at < turn_s) {
+      p.app = Display::LAUNCHES;
       return p;
     }
     at -= turn_s;

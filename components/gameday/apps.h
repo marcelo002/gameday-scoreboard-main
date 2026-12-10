@@ -30,8 +30,8 @@
 namespace espn {
 
 // Saved as a byte: append only, never renumber.
-enum class Display : uint8_t { GAMEDAY = 0, F1 = 1, MARKETS = 2, FLIGHTS = 3, WEATHER = 4 };
-constexpr int kDisplayCount = 5;
+enum class Display : uint8_t { GAMEDAY = 0, F1 = 1, MARKETS = 2, FLIGHTS = 3, WEATHER = 4, LAUNCHES = 5 };
+constexpr int kDisplayCount = 6;
 static_assert(kGameSourceCount + kDisplayCount - 1 == kSourceCount, "a Source per display but Game Day");
 static_assert(kHealthApps == kDisplayCount - 1, "the health block has a slot per display but Game Day");
 
@@ -46,6 +46,8 @@ inline const char *display_key(Display d) {
       return "flights";
     case Display::WEATHER:
       return "weather";
+    case Display::LAUNCHES:
+      return "launches";
     default:
       return "gameday";
   }
@@ -62,6 +64,8 @@ inline const char *display_name(Display d) {
       return "Flight Tracker";
     case Display::WEATHER:
       return "Weather";
+    case Display::LAUNCHES:
+      return "Rocket Launches";
     default:
       return "Game Day";
   }
@@ -95,6 +99,9 @@ inline MainView main_view(Display d, bool demo, bool night, bool busy) {
 // The idle display's pick; GAMEDAY for none.
 // turn: which page in turn, from the clock.
 inline Display idle_app_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty, uint32_t turn) {
+  // Launches need no home
+  if (show == (uint8_t) IdleShow::LAUNCHES)
+    return display_has(mask, (int) Display::LAUNCHES) ? Display::LAUNCHES : Display::GAMEDAY;
   if (!home || !idle_shows_app(show))
     return Display::GAMEDAY;
   const bool weather = display_has(mask, (int) Display::WEATHER);
