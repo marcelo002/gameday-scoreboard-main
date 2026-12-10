@@ -256,6 +256,8 @@ void load(Settings &s, JsonObjectConst o) {
       flights::prefs_set(s.flights, "flyreceiver", f["receiver"].as<const char *>());
     if (f["hide"].is<int>())
       flights::prefs_set(s.flights, "flyhide", std::to_string(f["hide"].as<int>()));
+    if (f["far"].is<int>())
+      flights::prefs_set(s.flights, "flyfar", std::to_string(f["far"].as<int>()));
   }
   if (o["weather"].is<JsonObjectConst>()) {
     s.weather.ticker = (uint8_t) (o["weather"]["ticker"] | 0);

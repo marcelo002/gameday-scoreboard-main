@@ -10,7 +10,7 @@
 namespace flights {
 
 // Its set keys, nullptr-ended; tests/web/mock_device.py reads this list.
-constexpr const char *kFlightSetKeys[] = {"flyhome", "flyplace", "flyradius", "flyreceiver", "flyhide", nullptr};
+constexpr const char *kFlightSetKeys[] = {"flyhome", "flyplace", "flyradius", "flyreceiver", "flyhide", "flyfar", nullptr};
 
 static const int32_t kNoCoord = INT32_MIN;
 static const uint16_t kRadiusDefault = 10;
@@ -25,7 +25,7 @@ struct Prefs {
   int32_t lon_e4{kNoCoord};
   uint16_t radius{kRadiusDefault};
   uint8_t radius_unit{0};  // a DistUnit, saved as a byte
-  uint8_t spare0{0};
+  uint8_t far{0};  // 1: farther planes when none within
   char place[kPlaceMax + 1]{};
   char receiver[kReceiverMax + 1]{};
   uint8_t hide{0};  // kHide bits

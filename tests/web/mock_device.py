@@ -144,7 +144,7 @@ COORDS_RE = re.compile(r"[ \t]*([+-]?)([0-9]{1,3})(?:\.([0-9]*))?(?:[ \t]*,[ \t]
 def flights_doc():
     """prefs_state(): the Flight Tracker's settings, as a fresh panel has them."""
     return {"home": "", "place": "", "radius": FLIGHT_LIMITS["kRadiusDefault"], "radius_unit": "mi",
-            "receiver": "", "hide": 0, "units": "imperial"}
+            "receiver": "", "hide": 0, "far": 0, "units": "imperial"}
 
 
 def weather_doc():
@@ -207,6 +207,9 @@ def flights_set_one(f, k, v):
     elif k == "flyhide":
         if v in ("0", "1", "2", "3", "4", "5", "6"):
             f["hide"] = int(v)
+    elif k == "flyfar":
+        if v in ("0", "1"):
+            f["far"] = int(v)
 
 
 def set_keys():

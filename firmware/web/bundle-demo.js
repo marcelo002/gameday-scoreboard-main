@@ -231,6 +231,7 @@ document.body.innerHTML = `
         <div class="ctl" id="flightHomeRow" hidden><label>Planes near<small id="flightHome"></small></label><button class="btn" id="flightClear">Clear</button></div>
         <div class="ctl" id="flightMarks" hidden><label>Radar map<small id="flightMarksSay"></small><small>Map landmarks from <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> and <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)</small></label><button class="btn" id="flightMarksGo">Add landmarks</button></div>
         <div class="ctl"><label for="flightRadius">Within<small>How far from home a plane can be.</small></label><select id="flightRadius"></select></div>
+        <div class="ctl"><label>Look farther when none are near<small>With no plane within your distance, show the nearest ones farther out, up to 250 miles (400 km). Off: only planes within your distance.</small></label><button class="sw" id="flightFar" aria-label="Look farther when none are near"></button></div>
         <div class="ctl"><label for="flightRx">Your own receiver<small>Optional: an ADS-B receiver on your network, which the panel reads first. For tar1090 its address is enough, like 192.168.1.50. For PiAware or another receiver, give its aircraft.json address, like http://192.168.1.50/skyaware/data/aircraft.json.</small></label></div>
         <div class="flightrow"><input id="flightRx" autocomplete="off" spellcheck="false" placeholder="192.168.1.50" aria-label="Your own receiver"><button class="btn" id="flightRxSave">Save</button></div>
         <p class="hint">Screens Flight Tracker shows in turn. At least one stays on.</p><div class="ctl"><label>Plane card<small>One plane: its flight, route, height and picture.</small></label><button class="sw" id="flyPg0" aria-label="Plane card page"></button></div><div class="ctl"><label>Nearby list<small>The planes around home.</small></label><button class="sw" id="flyPg1" aria-label="Nearby list page"></button></div><div class="ctl"><label>Radar map<small>The planes on a map, beside the card. Only on panels 256 wide or a 128 by 128 full screen.</small></label><button class="sw" id="flyPg2" aria-label="Radar map page"></button></div>
@@ -535,7 +536,7 @@ nightstart: String, nightend: String,
 watch: (v) => v === "1", watchstay: Number, watchmine: (v) => v === "1",
 split: Number, splitteam: (v) => (v && v !== "none" ? ref(v) : {}), display: Number, full: (v) => v === "1",
 flyhome: String, flyplace: String, flyradius: String, flyreceiver: String, wxticker: (v) => v === "1",
-wxhide: Number, flyhide: Number,
+wxhide: Number, flyhide: Number, flyfar: (v) => v === "1",
 live: (v) => v.split(",").filter(Boolean),
 team: (v) => ref(v),
 favs: (v) => v.split(",").filter(Boolean).map(ref),
@@ -2937,6 +2938,9 @@ return msg;
 };
 const flightMsg = homeSearch("flight");
 $("#flightRadius").onchange = () => setGD({ flyradius: $("#flightRadius").value });
+const flightFarOn = () => (S && S.flyfar !== undefined ? S.flyfar : !!(S && S.flights && S.flights.far));
+$("#flightFar").setAttribute("role", "switch");
+$("#flightFar").onclick = () => setGD({ flyfar: flightFarOn() ? 0 : 1 });
 const saveRx = () => {
 const v = $("#flightRx").value.trim();
 if (/\s/.test(v) || v.length > 95) { flightMsg("A receiver's address has no spaces, like 192.168.1.50."); return; }
@@ -3010,6 +3014,7 @@ card.hidden = !S || !S.flights || !((S.displays || []).some((d) => d.id === FLIG
 if (card.hidden) return;
 const f = flightNow();
 renderFlyPages();
+setOn($("#flightFar"), flightFarOn(), "aria-checked");
 const where = f.home ? (f.place ? f.place + " (" + f.home.replace(",", ", ") + ")" : f.home.replace(",", ", ")) : "";
 $("#flightSum").textContent = f.home ? f.place || f.home.replace(",", ", ") : "No location yet";
 $("#flightHomeRow").hidden = !f.home;
@@ -3040,7 +3045,8 @@ let line = !f.home ? "Set a home location to see the planes near it."
 : f.status === "failing" ? "Can't reach the flight data right now. The panel keeps trying."
 : f.status === "ok" || f.status === "wide" ? (f.status === "wide"
 ? "No planes within " + reach(f.radius) + "; showing the nearest, up to " + reach(f.wide) + " away"
-: n === 0 ? "No planes nearby right now" + (f.wide ? ", out to " + reach(f.wide) : "")
+: n === 0 ? (f.wide ? "No planes nearby right now, out to " + reach(f.wide)
+: "No planes within " + reach(f.radius) + " right now")
 : n + (n === 1 ? " plane" : " planes") + " nearby")
 + (from ? ", from " + from + (backup ? " while Flightradar24 is out" : "") : "") + "."
 : f.status === "old" && !shown ? "Not reading planes now: the panel reads them only while Flight Tracker is on it."

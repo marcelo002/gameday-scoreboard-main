@@ -21,6 +21,10 @@ The device page has a **Flight Tracker** card. It needs a home location before i
    **Within** also offers 1 mi and 2 mi (2 km and 3 km outside the US and UK), for only the planes right overhead.
    :::
 
+   :::note[Coming in the next release]
+   The panel shows only planes within your **Within** distance. To have it show the nearest planes farther out when none are within it, turn on **Look farther when none are near**, under **Within**. See [When no plane is within your distance](#when-no-plane-is-within-your-distance).
+   :::
+
 4. Choose **Flight Tracker** under **Showing** in the Panel card, or under **Shows** for the second area.
 
 The home is [Weather](/using/weather/)'s too: setting or clearing it in the Flight Tracker card or the Weather card changes both.
@@ -125,6 +129,12 @@ The panel shows a message instead of planes when it has none to show. On an area
 - **Looking farther**, with the distance it found empty under it, like **Nothing within 10 mi**: nothing is flying within your **Within** distance right now, so the panel looks farther, as below. A plane the flight data has no recent position for doesn't count as nearby.
 - **No planes nearby**, with **Checked out to 250 mi** under it: nothing is flying even 250 miles out.
 - **Can't reach flight data**: three reads in a row failed, and the panel has no planes from the last 3 minutes. The panel keeps trying.
+
+### When no plane is within your distance
+
+:::note[Coming in the next release]
+**Look farther when none are near** on the device page's Flight Tracker card turns what follows on and off, and it starts off. With it off, the panel shows only planes within your **Within** distance, never farther: with none there, it shows the calm sky with **No planes nearby** and **Checked out to 2 mi** (your distance), and the device page says **No planes within 2 mi right now**. When the Flight Tracker is one of the idle pages, it's skipped until a plane is within your distance. Turn the switch on for what follows.
+:::
 
 **The Flight Tracker always has something to show.** When a read finds no plane within your **Within** distance, the next read looks all the way out to 250 miles (400 km, or 200 nautical miles), at the usual pace. Meanwhile it shows **Looking farther**, with the distance it just found empty under it, like **Nothing within 10 mi**. From what that read finds, the panel picks the smallest distance past your own **Within** distance that holds the nearest plane, from the steps 5, 10, 15, 25, 50, 100, 150 and 250 miles (5, 10, 25, 50, 100, 150, 250 and 400 km, or 5, 10, 15, 25, 50, 100, 150 and 200 nautical miles), so with **Within** at 10 mi the first step is 15 mi, shows the planes within it, and keeps reading one distance wider so a plane drifting out stays found.
 
