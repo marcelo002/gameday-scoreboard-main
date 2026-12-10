@@ -522,26 +522,24 @@ void page_frame(const Launch &l, int64_t now, int w, int h, AppFrame &f) {
   const std::string rocket = upper(l.rocket);
   const size_t side = (size_t) ((w - 20) / font_px(BoardFont::S8));
   const size_t line = (size_t) (w / font_px(BoardFont::S8));
+  // Rows 56 and below belong to the ticker
   f.art.push_back(rocket_art(2, 1, false, false));
   if (glyphs(rocket) <= side) {
     put(f, 20, 1, w - 20, BoardFont::S8, kWhite, rocket, AppAlign::LEFT);
     put(f, 20, 9, w - 20, BoardFont::S8, sc, st, AppAlign::LEFT);
-    put(f, 0, 20, w, BoardFont::S8, kDim, fit_words(l.mission, line));
+    put(f, 0, 19, w, BoardFont::S8, kDim, fit_words(l.mission, line));
   } else {
     // A long name takes the mission's line
     put(f, 20, 3, w - 20, BoardFont::S12, sc, st, AppAlign::LEFT);
-    put(f, 0, 20, w, BoardFont::S8, kWhite, fit_words(rocket, line));
+    put(f, 0, 19, w, BoardFont::S8, kWhite, fit_words(rocket, line));
   }
-  put(f, 0, 30, w, BoardFont::S12, kWhite, when_text(l, now));
+  put(f, 0, 28, w, BoardFont::S12, kWhite, when_text(l, now));
   const std::string until = launch_timed(l) && !launch_rough(l) ? until_text(l.net, now) : std::string();
   if (!until.empty())
-    put(f, 0, 44, w, BoardFont::S12, kYellow, until);
+    put(f, 0, 42, w, BoardFont::S12, kYellow, until);
   else
-    put(f, 0, 44, w, BoardFont::S12, kGray, "NET");
-  std::string where = l.site;
-  if (l.pad[0] != '\0')
-    where = glyphs(where) + 1 + glyphs(l.pad) <= line ? where + " " + l.pad : std::string(l.pad);
-  put(f, 0, 56, w, BoardFont::S8, kDim, where);
+    put(f, 0, 42, w, BoardFont::S12, kGray, "NET");
+  // Site and pad ride in the ticker
   f.ticker = about(l);
 }
 
@@ -554,49 +552,46 @@ void phase_frame(const Launch &l, Phase p, int64_t now, const Look *look, int64_
   std::string dir = look != nullptr ? std::string("Look ") + look->dir : std::string();
   switch (p) {
     case Phase::COUNTDOWN: {
-      f.art.push_back(rocket_art(mid, 1, false, false));
-      put(f, 0, 18, w, BoardFont::S8, kWhite, fit_words(rocket, line));
-      put(f, 0, 26, w, BoardFont::S8, kDim, fit_words(l.mission, line));
+      f.art.push_back(rocket_art(mid, 0, false, false));
+      put(f, 0, 17, w, BoardFont::S8, kWhite, fit_words(rocket, line));
       const std::string c = countdown_text(l.net - now);
       const BoardFont ft = (int) glyphs(c) * font_px(BoardFont::S16) <= w ? BoardFont::S16 : BoardFont::S12;
-      put(f, 0, 36 + (16 - font_rows(ft)) / 2, w, ft, kWhite, c);
+      put(f, 0, 27 + (16 - font_rows(ft)) / 2, w, ft, kWhite, c);
       const std::string go = dir.empty() ? std::string("GO") : glyphs(dir) + 4 <= line ? "GO  " + dir : dir;
-      put(f, 0, 55, w, BoardFont::S8, kGreen, go);
+      put(f, 0, 46, w, BoardFont::S8, kGreen, go);
       break;
     }
     case Phase::LAST: {
-      f.art.push_back(rocket_art(mid, 1, false, false));
-      put(f, 0, 18, w, BoardFont::S8, kWhite, fit_words(rocket, line));
-      put(f, 0, 26, w, BoardFont::S8, kDim, fit_words(l.mission, line));
-      put(f, 0, 34, w, BoardFont::S24, kYellow, countdown_text(l.net - now));
-      put(f, 0, 56, w, BoardFont::S8, kGreen, dir.empty() ? std::string("GO") : dir);
+      f.art.push_back(rocket_art(mid, 0, false, false));
+      put(f, 0, 16, w, BoardFont::S8, kWhite, fit_words(rocket, line));
+      put(f, 0, 24, w, BoardFont::S24, kYellow, countdown_text(l.net - now));
+      put(f, 0, 48, w, BoardFont::S8, kGreen, dir.empty() ? std::string("GO") : dir);
       break;
     }
     case Phase::LIFTOFF: {
-      f.art.push_back(rocket_art(mid, 1, true, false));
-      put(f, 0, 18, w, BoardFont::S16, kOrange, "LIFTOFF");
+      f.art.push_back(rocket_art(mid, 0, true, false));
+      put(f, 0, 17, w, BoardFont::S16, kOrange, "LIFTOFF");
       if (look != nullptr) {
         put(f, 0, 36, w, BoardFont::S8, kWhite, dir);
-        put(f, 0, 44, w, BoardFont::S8, kDim, std::to_string(look->dist) + (look->miles ? " mi away" : " km away"));
+        put(f, 0, 45, w, BoardFont::S8, kDim, std::to_string(look->dist) + (look->miles ? " mi away" : " km away"));
       } else {
-        put(f, 0, 40, w, BoardFont::S8, kDim, fit_words(l.mission, line));
+        put(f, 0, 40, w, BoardFont::S8, kWhite, fit_words(rocket, line));
       }
-      put(f, 0, 54, w, BoardFont::S8, kDim, fit_words(rocket, line));
       break;
     }
     case Phase::HOLD:
     case Phase::SCRUB: {
       const bool scrub = p == Phase::SCRUB;
-      f.art.push_back(rocket_art(mid, 1, false, true));
-      put(f, 0, 18, w, BoardFont::S8, kWhite, fit_words(rocket, line));
-      put(f, 0, 28, w, BoardFont::S16, scrub ? kRed : kAmber, scrub ? "SCRUB" : "HOLD");
+      f.art.push_back(rocket_art(mid, 0, false, true));
+      put(f, 0, 17, w, BoardFont::S8, kWhite, fit_words(rocket, line));
+      put(f, 0, 25, w, BoardFont::S16, scrub ? kRed : kAmber, scrub ? "SCRUB" : "HOLD");
       if (scrub && scrub_net > 0) {
         const struct tm t = local_tm(scrub_net);
-        put(f, 0, 46, w, BoardFont::S8, kDim, "Next try");
-        put(f, 0, 54, w, BoardFont::S8, kWhite, std::string(kDays[t.tm_wday % 7]) + " " + clock_text(t, false));
+        put(f, 0, 40, w, BoardFont::S8, kDim, "Next try");
+        put(f, 0, 48, w, BoardFont::S8, kWhite, std::string(kDays[t.tm_wday % 7]) + " " + clock_text(t, false));
       } else {
-        put(f, 0, 46, w, BoardFont::S8, kDim, "Waiting for");
-        put(f, 0, 54, w, BoardFont::S8, kDim, "a new time");
+        put(f, 0, 40, w, BoardFont::S8, kDim, "Waiting for");
+        put(f, 0, 48, w, BoardFont::S8, kDim, "a new time");
       }
       break;
     }

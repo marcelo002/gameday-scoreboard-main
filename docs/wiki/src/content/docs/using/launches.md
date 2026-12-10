@@ -37,7 +37,8 @@ The page shows the next launch:
 - The mission, like **Amazon Leo**.
 - When: the day and time within six days, like **Sat 3:53AM**, or the date further out, like **Sat Dec 19**. A launch with only a rough date shows what's known, like **December** or **2027**.
 - How long until then, like **in 9d 1h**, or **NET** ("no earlier than") for a rough date.
-- The launch site and pad, like **CCSFS SLC-40** (Cape Canaveral Space Force Station's Space Launch Complex 40) or **KSC LC-39A** (Kennedy Space Center's Launch Complex 39A).
+
+The ticker along the bottom names the rocket, the mission, the launch site and the pad, like **Falcon 9, Amazon Leo from CCSFS SLC-40**. **CCSFS SLC-40** is Cape Canaveral Space Force Station's Space Launch Complex 40, and **KSC LC-39A** is Kennedy Space Center's Launch Complex 39A.
 
 With no launch coming up from your site, Rotating skips the page.
 
@@ -45,7 +46,7 @@ With no launch coming up from your site, Rotating skips the page.
 
 With **Countdown on the board** set, a launch that's Go takes over the board for the time you picked before liftoff:
 
-1. **The countdown**: the rocket, the mission and **T-42:18**, with **GO** and the direction to look, like **Look ENE**.
+1. **The countdown**: the rocket and **T-42:18**, with **GO** and the direction to look, like **Look ENE**. The ticker below names the mission and the pad.
 2. **The last minute**: big yellow seconds, like **0:09**.
 3. **Liftoff**: **LIFTOFF**, the direction to look and how far the pad is, like **52 mi away**, for the **After liftoff, show for** time. Then the panel goes back to what it was doing.
 4. **Hold or scrub**: when the launch is put on hold, the board says **HOLD**. When its time moves later during the countdown, it says **SCRUB** and the next try, like **Sun 3:53AM**, for 10 minutes, then the new countdown starts in time.
