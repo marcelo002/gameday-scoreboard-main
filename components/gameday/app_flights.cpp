@@ -151,6 +151,8 @@ void prefs_clean(Prefs &p) {
   p.receiver[kReceiverMax] = '\0';
   if (p.hide >= kHideAll)
     p.hide = 0;
+  if (p.far > 1)
+    p.far = 0;
 }
 
 std::string coord_text(int32_t lat_e4, int32_t lon_e4) {
@@ -250,6 +252,10 @@ espn::AppSet prefs_set(Prefs &p, const std::string &key, const std::string &valu
     if (value.size() != 1 || value[0] < '0' || value[0] >= '0' + kHideAll)
       return espn::AppSet::REFUSED;
     p.hide = (uint8_t) (value[0] - '0');
+  } else if (key == "flyfar") {
+    if (value != "0" && value != "1")
+      return espn::AppSet::REFUSED;
+    p.far = value == "1";
   } else {
     return espn::AppSet::REFUSED;
   }
@@ -263,6 +269,7 @@ void prefs_state(const Prefs &p, const Units &u, JsonObject out) {
   out["radius_unit"] = dist_unit_key((DistUnit) p.radius_unit);
   out["receiver"] = (const char *) p.receiver;
   out["hide"] = p.hide;
+  out["far"] = p.far;
   out["units"] = u.dist == DistUnit::MILES ? "imperial" : "metric";
 }
 
@@ -351,7 +358,7 @@ espn::AppSet FlightsApp::set(const std::string &key, const std::string &value) {
     return r;
   const Prefs &now = this->prefs_;
   const bool moved = was.lat_e4 != now.lat_e4 || was.lon_e4 != now.lon_e4 || was.radius != now.radius ||
-                     was.radius_unit != now.radius_unit || strcmp(was.receiver, now.receiver) != 0;
+                     was.radius_unit != now.radius_unit || was.far != now.far || strcmp(was.receiver, now.receiver) != 0;
   if (moved) {
     // A new spot: drop the old planes, read now.
     this->near_ = Nearby();
@@ -457,7 +464,7 @@ FlightsApp::Next FlightsApp::next_(int64_t now) const {
   n.source = pick.source;
   n.in_ms = pick.in_ms;
   // Nothing out to the widest: read it less often
-  if (this->capped_()) {
+  if (this->prefs_.far != 0 && this->capped_()) {
     const uint32_t since = now_ms - this->feed_.last_ms[(size_t) pick.source];
     n.in_ms = std::max(n.in_ms, since >= kCapPollMs ? 0 : kCapPollMs - since);
   }
@@ -640,7 +647,7 @@ void FlightsApp::apply(bool ok, int64_t now) {
 
 bool FlightsApp::capped_() const {
   return this->got_s_ != 0 && this->near_.n == 0 && this->empty_at_ != 0 &&
-         next_step((DistUnit) this->prefs_.radius_unit, this->empty_at_) == 0;
+         (this->prefs_.far == 0 || next_step((DistUnit) this->prefs_.radius_unit, this->empty_at_) == 0);
 }
 
 void FlightsApp::widen_(int64_t now) {
@@ -651,6 +658,11 @@ void FlightsApp::widen_(int64_t now) {
   this->near_ = nearby_own(got);
   this->shown_wide_ = 0;
   this->empty_at_ = got.n == 0 ? at : 0;
+  // Owner's distance only: never wider
+  if (this->prefs_.far == 0) {
+    this->wide_ = 0;
+    return;
+  }
   if (this->near_.n > 0) {
     if (this->wide_ != 0 && now - this->widen_s_ >= kWidenHoldS)
       this->wide_ = 0;

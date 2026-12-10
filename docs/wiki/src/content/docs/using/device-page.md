@@ -224,6 +224,10 @@ The **Flight Tracker** card comes after the Panel card. It sets up the [Flight T
 Under **Your own receiver**, a switch for each screen the Flight Tracker shows in turn: **Plane card**, **Nearby list** and **Radar map**, all on to start. Turn one off and the panel leaves it out; with one screen left, that screen stays up. At least one stays on: the last one's switch can't be turned off. See [Choose the screens](/using/flights/#choose-the-screens).
 :::
 
+:::note[Coming in the next release]
+Under **Within**, **Look farther when none are near**, off to start. Off, the panel shows only planes within your **Within** distance. On, when none are within it, the panel shows the nearest planes farther out, up to 250 miles (400 km), and says they're farther. See [When no plane is within your distance](/using/flights/#when-no-plane-is-within-your-distance).
+:::
+
 The line at the bottom says what the panel is doing: **Looking for planes.**, how many planes are nearby and where they came from, like **12 planes nearby, from Flightradar24.**, or **Can't reach the flight data right now.** While the Flight Tracker is off the panel it says it isn't reading planes, rather than an old count. Until you choose the Flight Tracker, it says to choose it under **Showing**; when you have and the night hours' clock is up instead, it says so.
 
 If a place can't be found, the card says so: try a town and state, or a ZIP code. If the place search can't be reached, type the latitude and longitude instead.

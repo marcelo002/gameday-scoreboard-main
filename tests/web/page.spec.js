@@ -3797,7 +3797,7 @@ test("the Flight Tracker card finds a home by name and keeps the radius and rece
   await expect(page.locator("#flightNow")).toHaveText("Looking for planes.");
   const st = await deviceState(request);
   expect(st.flights).toEqual({ home: "40.6501,-73.9496", place: "Brooklyn, New York, United States", radius: 25,
-                               radius_unit: "mi", receiver: "192.168.1.50", hide: 0, units: "imperial" });
+                               radius_unit: "mi", receiver: "192.168.1.50", hide: 0, far: 0, units: "imperial" });
   expect(st.display_now).toBe("flights");
 
   await page.locator("#flightClear").click();
@@ -3854,6 +3854,22 @@ test("the Flight Tracker card takes a latitude and longitude and says where the 
                                     radius: 10, radius_unit: "km" } });
   await page.reload();
   await expect(page.locator("#flightNow")).toHaveText("No planes nearby right now, out to 400 km, from Flightradar24.");
+  // Only the owner's distance: it says that distance
+  await reset(request, { displays: FLIGHT_DISPLAYS, display: 3,
+                         flights: { home: "40.7100,-74.0100", status: "ok", source: "fr24", planes: 0, radius: 2 } });
+  await page.reload();
+  await expect(page.locator("#flightNow")).toHaveText("No planes within 2 mi right now, from Flightradar24.");
+  const far = page.getByRole("switch", { name: "Look farther when none are near" });
+  await expect(far).toHaveAttribute("aria-checked", "false");
+  await far.click();
+  await expectSet(request, { flyfar: "1" });
+  await expect(far).toHaveAttribute("aria-checked", "true");
+  await far.click();
+  await expectSet(request, { flyfar: "0" });
+  await reset(request, { displays: FLIGHT_DISPLAYS, display: 3, tz: 11,
+                         flights: { home: "48.1374,11.5755", status: "ok", source: "fr24", planes: 0, wide: 400,
+                                    radius: 10, radius_unit: "km" } });
+  await page.reload();
   // A new distance starts over at it
   await page.getByRole("combobox", { name: /^Within/ }).selectOption("25km");
   await expectSet(request, { flyradius: "25km" });

@@ -1740,7 +1740,7 @@ void test_prefs() {
   std::string out;
   serializeJson(d, out);
   FCHECK_EQ(out, "{\"home\":\"40.7100,-74.0100\",\"place\":\"Manhattan\",\"radius\":10,\"radius_unit\":\"mi\","
-                 "\"receiver\":\"\",\"hide\":0,\"units\":\"imperial\"}");
+                 "\"receiver\":\"\",\"hide\":0,\"far\":0,\"units\":\"imperial\"}");
 }
 
 // ---- The display ------------------------------------------------------------------
@@ -1846,6 +1846,43 @@ bool frame_has_color(const espn::AppFrame &f, const std::string &text, uint32_t 
   return false;
 }
 
+void test_strict() {
+  // Off by default: the owner's distance only
+  Reads r;
+  r.app.setup();
+  espn::app_env().tz = 0;
+  r.app.set("flyhome", "40.71,-74.01");
+  r.app.set("flyradius", "2mi");
+  r.app.shown(true);
+  JsonDocument d;
+  r.app.state(d.to<JsonObject>(), r.now);
+  FCHECK(d["far"] == 0, "farther is off on a new panel");
+  FCHECK(r.step(200, kNoPlanes) && r.last_url == fr24_at(2) && r.app.wide() == 0, "an empty read stays: %s",
+         r.last_url.c_str());
+  espn::AppFrame f;
+  r.app.frame(128, 64, r.now, f);
+  FCHECK(frame_text(f) == "No planes nearby|Checked out to 2 mi|", "%s", frame_text(f).c_str());
+  FCHECK(!r.app.lit(r.now) && r.app.idle_skip(r.now), "idle skips an empty sky");
+  FCHECK(r.app.poll_ms(r.now) == kFr24PollMs, "at the usual pace: %u", r.app.poll_ms(r.now));
+  d.clear();
+  r.app.state(d.to<JsonObject>(), r.now);
+  FCHECK(d["status"] == "ok" && d["planes"] == 0 && d["wide"].isNull(), "the page: none, not wider");
+  // A plane 1 mi out shows; one 30 mi out never does
+  r.wait();
+  FCHECK(r.step(200, fr24_north({0.4348, 0.0145}, r.now)) && r.last_url == fr24_at(2) && r.app.nearby().n == 1 &&
+             r.app.nearby().planes[0].dist_nm < to_nm(2, DistUnit::MILES) && r.app.wide() == 0,
+         "inside 2 only: %u", r.app.nearby().n);
+  r.wait();
+  FCHECK(r.step(200, fr24_north({0.4348}, r.now)) && r.app.nearby().n == 0 && r.app.wide() == 0,
+         "30 mi out is left out");
+  // The switch: refused values, then wider
+  FCHECK(r.app.set("flyfar", "2") == espn::AppSet::REFUSED && r.app.set("flyfar", "1") == espn::AppSet::CHANGED,
+         "flyfar is 0 or 1");
+  FCHECK(r.step(200, kNoPlanes) && r.app.wide() == 250, "on: looks farther");
+  FCHECK(r.app.set("flyfar", "0") == espn::AppSet::CHANGED && r.app.wide() == 0, "off: back at once");
+  espn::app_env().tz = 0;
+}
+
 void test_widen() {
   // The steps: the page's, then wider, never past radius_max
   for (DistUnit u : {DistUnit::MILES, DistUnit::KM, DistUnit::NM}) {
@@ -1882,6 +1919,7 @@ void test_widen() {
   r.app.setup();
   espn::app_env().tz = 0;
   r.app.set("flyhome", "40.71,-74.01");
+  r.app.set("flyfar", "1");
   r.app.set("flyradius", "10mi");
   r.app.shown(true);
   FCHECK(r.step(200, kNoPlanes) && r.last_url == fr24_at(10), "the owner's distance first: %s", r.last_url.c_str());
@@ -1999,6 +2037,7 @@ void test_widen() {
     Reads q;
     q.app.setup();
     q.app.set("flyhome", "40.71,-74.01");
+    q.app.set("flyfar", "1");
     q.app.set("flyradius", "5mi");
     q.app.shown(true);
     q.step(200, kNoPlanes);
@@ -2015,6 +2054,7 @@ void test_widen() {
   Reads c;
   c.app.setup();
   c.app.set("flyhome", "40.71,-74.01");
+  c.app.set("flyfar", "1");
   c.app.set("flyradius", "150mi");
   c.step(200, kNoPlanes);
   FCHECK(c.app.wide() == 250 && c.app.poll_ms(c.now) == kFr24PollMs, "one step to the widest");
@@ -2041,6 +2081,7 @@ void test_widen() {
   Reads a;
   a.app.setup();
   a.app.set("flyhome", "-16.43,179.38");
+  a.app.set("flyfar", "1");
   a.app.set("flyradius", "50mi");
   FCHECK(a.step(200, "{\"ac\":[]}") && a.last_url.find("/dist/45") != std::string::npos, "%s", a.last_url.c_str());
   a.wait();
@@ -2267,7 +2308,7 @@ void test_app() {
   none.step(200, "{\"full_count\":1,\"version\":4}");
   f = espn::AppFrame();
   none.app.frame(128, 64, none.now, f);
-  FCHECK(frame_text(f) == "Looking farther|Nothing within 16 km|", "%s", frame_text(f).c_str());
+  FCHECK(frame_text(f) == "No planes nearby|Checked out to 16 km|", "%s", frame_text(f).c_str());
   FCHECK(!none.app.lit(none.now), "an empty sky lets it dim");
   for (int i = 0; i < 6; i++) {
     none.wait();
@@ -2275,7 +2316,7 @@ void test_app() {
   }
   f = espn::AppFrame();
   none.app.frame(128, 64, none.now, f);
-  FCHECK(frame_text(f) == "Looking farther|Nothing within 16 km|", "the last answer while it is fresh");
+  FCHECK(frame_text(f) == "No planes nearby|Checked out to 16 km|", "the last answer while it is fresh: %s", frame_text(f).c_str());
   none.now += FlightsApp::kOldS;
   f = espn::AppFrame();
   none.app.frame(128, 64, none.now, f);
@@ -2593,6 +2634,7 @@ int run_flight_tests(int &total_checks) {
   test_prefs();
   test_app();
   test_widen();
+  test_strict();
   test_adsbfi();
   test_ground_only();
   test_other_sources();
