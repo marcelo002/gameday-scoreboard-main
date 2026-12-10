@@ -2539,7 +2539,7 @@ bool GamedayComponent::ha_tiles_ready_() const {
   return c;
 }
 
-void GamedayComponent::ha_update_(bool redraw) {
+__attribute__((noinline)) void GamedayComponent::ha_update_(bool redraw) {
   bool ticker = false;
   const ::espn::HaCover c = this->ha_want_(ticker);
   const bool changed = c != this->ha_cover_ || ticker != this->ha_ticker_;
@@ -2568,7 +2568,7 @@ void GamedayComponent::ha_update_(bool redraw) {
   }
 }
 
-void GamedayComponent::ha_tick_() {
+__attribute__((noinline)) void GamedayComponent::ha_tick_() {
   const uint32_t ms = millis();
   if (ms - this->ha_tick_ms_ < 250)
     return;

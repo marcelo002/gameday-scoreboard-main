@@ -27,9 +27,10 @@ ESP32-S3's internal data RAM (0x3FC88000 to 0x3FD00000). .dram0.dummy stands
 in for the IRAM code that shares that memory, so this is the same figure as
 ESPHome's "RAM:" line, and it is internal RAM the heap never gets.
 
-loop_stack is the sum of the stack frames of LOOP_CHAIN, the main loop's
+loop_stack is the larger sum of stack frames of LOOP_CHAIN, the main loop's
 deepest known call chain (a Favorite teams read that redraws the second
-area's clock), from each function's `entry a1, N` in the ELF. The loop's
+area's clock), and HA_CHAIN (a Home Assistant message or timer covering the
+board), from each function's `entry a1, N` in the ELF. The loop's
 stack is 16 KB (loop_task_stack_size in gameday-common.yaml) and the chain's
 tail (snprintf and the clock's helpers) adds about 2 KB more.
 """
@@ -64,6 +65,9 @@ _GAMEDAY = "7esphome7gameday16GamedayComponent"
 LOOP_CHAIN = [("7esphome", "loop_task")] + [(_GAMEDAY, n) for n in (
     "loop", "apply_job_", "apply_fav_job_", "fav_no_event_", "fav_choose_", "emit_", "emit_a2_", "a2_fields_",
     "a2_clock_line_")]
+# Home Assistant's cover: draw_ runs twice, around ha_draw_.
+HA_CHAIN = [("7esphome", "loop_task")] + [(_GAMEDAY, n) for n in (
+    "loop", "ha_tick_", "ha_update_", "emit_", "draw_", "ha_draw_", "draw_")]
 
 
 def static_ram(elf: bytes) -> int:
@@ -131,7 +135,7 @@ def frame_sizes(elf: bytes, chain: list) -> list:
 
 
 def loop_stack(elf: bytes) -> int:
-    return sum(n for _fn, n in frame_sizes(elf, LOOP_CHAIN))
+    return max(sum(n for _fn, n in frame_sizes(elf, c)) for c in (LOOP_CHAIN, HA_CHAIN))
 
 
 def measure_firmware(build: Path, variant: str) -> dict:
