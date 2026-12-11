@@ -23,15 +23,21 @@ struct IdlePick {
 
 // Rotating: each picked page turn_s, each team team_s.
 // tiles: Home Assistant's tiles have one set.
-// launches: a launch to show.
+// launches: a launch to show. calendar: today's events sent.
 inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty, int64_t now, int turn_s, int teams,
-                          int team_s, uint8_t pages = kRotDefault, bool tiles = false, bool launches = false) {
+                          int team_s, uint16_t pages = kRotDefault, bool tiles = false, bool launches = false,
+                          bool calendar = false) {
   IdlePick p;
   if (!idle_shows_app(show))
     return p;
   if (show == (uint8_t) IdleShow::TILES) {
     if (tiles)
       p.view = IdleView::TILES;
+    return p;
+  }
+  if (show == (uint8_t) IdleShow::CALENDAR) {
+    if (calendar)
+      p.view = IdleView::CALENDAR;
     return p;
   }
   if (turn_s < 1)
@@ -53,14 +59,16 @@ inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty,
   const bool rockets = launches && (pages & kRotLaunches) && display_has(mask, (int) Display::LAUNCHES);
   if (!(pages & kRotTeams))
     teams = 0;
-  // Turns: weather, flights, launches, teams, tiles, clock, scores, logo.
-  const IdleView kViews[4] = {IdleView::TILES, IdleView::CLOCK, IdleView::SCORES, IdleView::LOGO};
-  const uint8_t kBits[4] = {kRotTiles, kRotClock, kRotScores, kRotLogo};
+  // Turns: weather, flights, launches, teams, calendar, tiles, clock, scores, logo.
+  const IdleView kViews[5] = {IdleView::CALENDAR, IdleView::TILES, IdleView::CLOCK, IdleView::SCORES, IdleView::LOGO};
+  const uint16_t kBits[5] = {kRotCalendar, kRotTiles, kRotClock, kRotScores, kRotLogo};
   if (!tiles)
-    pages = (uint8_t) (pages & ~kRotTiles);
+    pages = (uint16_t) (pages & ~kRotTiles);
+  if (!calendar)
+    pages = (uint16_t) (pages & ~kRotCalendar);
   int64_t total = (weather ? turn_s : 0) + (flights ? turn_s : 0) + (rockets ? turn_s : 0) +
                   (int64_t) (teams > 0 ? teams : 0) * team_s;
-  for (uint8_t b : kBits)
+  for (uint16_t b : kBits)
     if (pages & b)
       total += turn_s;
   if (total == 0)
@@ -95,7 +103,7 @@ inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty,
     }
     at -= (int64_t) teams * team_s;
   }
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 5; i++) {
     if (!(pages & kBits[i]))
       continue;
     if (at < turn_s) {

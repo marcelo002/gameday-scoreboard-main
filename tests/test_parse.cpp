@@ -4053,6 +4053,7 @@ int run_landmark_tests(int &checks);      // defined in test_landmarks.cpp
 int run_sky_tests(int &checks);           // defined in test_sky.cpp
 int run_ha_tests(int &checks);            // defined in test_ha_pages.cpp
 int run_launch_tests(int &checks);        // defined in test_launches.cpp
+int run_calendar_tests(int &checks);      // defined in test_calendar.cpp
 int run_boot_brand_tests(int &checks);    // defined in test_boot_brand.cpp
 
 static void test_logo_lru() {
@@ -9966,6 +9967,7 @@ int main() {
   failures += run_sky_tests(checks);
   failures += run_ha_tests(checks);
   failures += run_launch_tests(checks);
+  failures += run_calendar_tests(checks);
   failures += run_boot_brand_tests(checks);
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

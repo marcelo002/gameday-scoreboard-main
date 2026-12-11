@@ -357,6 +357,19 @@ api:
           example: "1"
       then:
         - lambda: 'id(gameday_ctl).ha_clear_tile(slot);'
+    - action: set_calendar
+      description: Today's events for the Calendar idle page. Send again whenever they change.
+      variables:
+        events:
+          type: string
+          description: One line per event, color|start|end|title, start and end like 15:30, both empty for all day.
+          example: "cyan|15:30|17:00|Holiday shop"
+        next:
+          type: string
+          description: The next event after today, when|title, shown on a day with nothing left.
+          example: "Sat 8:30A|Swim lesson"
+      then:
+        - lambda: 'id(gameday_ctl).ha_agenda(events, next);'
 
 ota:
   - platform: esphome

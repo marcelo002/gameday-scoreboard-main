@@ -91,10 +91,10 @@ Game Status changes when a game starts, when someone scores and when it ends, no
 
 If you want room lighting to celebrate with the score, the separate [gameday-matrix](https://github.com/bharvey88/gameday-matrix) project does the same game tracking through a Home Assistant blueprint, using the same splash rules.
 
-## Messages, timers and tiles
+## Messages, timers, tiles and calendar
 
 :::note[Coming in the next release]
-Home Assistant can put things on the panel too: a message from an automation, a timer counting down, and a page of values like the temperature inside. They come through **actions** the panel adds to Home Assistant. In **Settings → Automations & scenes**, or under **Developer tools → Actions**, they're listed as `esphome.` and the panel's name, like `esphome.gameday_2f6a70_show_message`.
+Home Assistant can put things on the panel too: a message from an automation, a timer counting down, a page of values like the temperature inside, and today's calendar. They come through **actions** the panel adds to Home Assistant. In **Settings → Automations & scenes**, or under **Developer tools → Actions**, they're listed as `esphome.` and the panel's name, like `esphome.gameday_2f6a70_show_message`.
 
 Nothing from Home Assistant shows during the [night hours](/using/brightness-and-clock/#night-hours): a message that comes in then is dropped, and a timer runs on without lighting the panel.
 
@@ -146,7 +146,25 @@ The blueprint keeps up to four entities on the tiles. It sends them when one cha
 
 [![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FApolloAutomation%2Fgameday-scoreboard-main%2Fblob%2Fmain%2Fdocs%2Fwiki%2Fpublic%2Fblueprints%2Fpanel-tiles.yaml)
 
-Both blueprints ask for the panel's name as it appears in its actions: for `esphome.gameday_2f6a70_show_timer`, it's `gameday_2f6a70`.
+### Calendar
+
+The **Calendar** page shows today's events from your Home Assistant calendars. Pick **Calendar** for the [idle display](/using/modes/#when-nothing-is-on-the-idle-display), or turn it on under **Rotating**.
+
+- The date sits on top, like THU DEC 10.
+- Each all-day event takes one line, with a small square in its calendar's color.
+- A timed event takes two lines: its time in its calendar's color, like 3:30-5:00P, and its name under it. A name too long for the line scrolls in place.
+- An event that's on now says so in green, like NOW to 5:00P. An event that has ended drops off.
+- A busy day pages through, a page every 8 seconds, with dots in the top right for the page you're on. It shows at most three all-day lines (the third says "+2 all-day" when there are more) and four pages. Past that, the last page says how many are left and when the next one starts, like "+3 more" and "next 6:30P".
+- With nothing today it says **Nothing today**, or **All done for today** once the last event ends, and shows the next event after today.
+- The page stays clear of the ticker's rows at the bottom.
+
+`set_calendar` sends today's list. `events` has one line per event, `color|start|end|title`, with start and end like `15:30` (24-hour, `24:00` for an event that runs past midnight) and both left empty for an all-day event, like `orange|||Dentist`. `next` is the next event after today, `when|title`, like `Sat 8:30A|Swim lesson`. Each call replaces the list. The panel drops it at midnight and shows the clock until the new day's list comes, and skips the page in Rotating until then.
+
+The blueprint does all of it: pick your calendars and a color for each. It sends the list every 15 minutes, just after midnight, when Home Assistant starts and when an event starts or ends.
+
+[![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FApolloAutomation%2Fgameday-scoreboard-main%2Fblob%2Fmain%2Fdocs%2Fwiki%2Fpublic%2Fblueprints%2Fpanel-calendar.yaml)
+
+The blueprints ask for the panel's name as it appears in its actions: for `esphome.gameday_2f6a70_show_timer`, it's `gameday_2f6a70`.
 :::
 
 ## On your network

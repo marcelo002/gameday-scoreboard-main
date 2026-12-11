@@ -151,6 +151,7 @@ struct AppText {
   AppAlign align{AppAlign::LEFT};
   uint32_t color{0xFFFFFF};
   std::string text;
+  bool scroll{false};  // too long: scrolls round
 };
 
 // Most logos a frame places (the views' pool).
