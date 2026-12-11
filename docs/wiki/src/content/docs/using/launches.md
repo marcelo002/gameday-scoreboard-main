@@ -24,6 +24,7 @@ The device page has a **Rocket launches** card:
 | **After liftoff, show for** | How long "LIFTOFF" stays up after T-0, with the direction to look: **2**, **5** (to start with) or **10 minutes**. |
 | **Light the panel at night** | On to start with: the countdown lights the panel during the night hours, even with **Dark at night** on, at the night brightness. Off: the countdown waits for the night hours to end. |
 | **Launch day in the ticker** | Off to start with. On launch day, the ticker mentions the launch, like **Falcon 9 tonight 3:53 AM, Go**. |
+| **In Rotating, show the page** | **Always** (to start with), or only when the next launch is close: **Launch within 30 days**, **14 days**, **7 days**, **3 days** or **1 day**. Until then, Rotating skips the page. |
 
 The line at the bottom of the card says what comes next, like **Next: Falcon 9, Amazon Leo from CCSFS SLC-40, Sat 3:53AM, GO. 48 miles E of home.** The direction and the distance need the home you set for the [Flight Tracker](/using/flights/) or [Weather](/using/weather/).
 
@@ -40,7 +41,7 @@ The page shows the next launch:
 
 The ticker along the bottom names the rocket, the mission, the launch site and the pad, like **Falcon 9, Amazon Leo from CCSFS SLC-40**. **CCSFS SLC-40** is Cape Canaveral Space Force Station's Space Launch Complex 40, and **KSC LC-39A** is Kennedy Space Center's Launch Complex 39A.
 
-With no launch coming up from your site, Rotating skips the page.
+With no launch coming up from your site, Rotating skips the page. With **In Rotating, show the page** set to a number of days, it also skips the page until the next launch is that close. With **Only launches that are Go** on, that's the next Go launch. Picking **Rocket launches** alone under **Idle display** always shows the page.
 
 ## The countdown
 
@@ -55,4 +56,4 @@ The countdown also leads the ticker, like **Falcon 9 liftoff in 42 min, look ENE
 
 ## How often the panel checks
 
-The panel reads the schedule once an hour, and every 10 minutes in the 2 hours before a launch with a time to the minute. That stays well under the free service's limit of 15 reads an hour. With **Countdown on the board** off and **Launch day in the ticker** off, it reads only while the page or the display is on the panel.
+The panel reads the schedule once an hour, and every 10 minutes in the 2 hours before a launch with a time to the minute. That stays well under the free service's limit of 15 reads an hour. With **Countdown on the board** off, **Launch day in the ticker** off and **In Rotating, show the page** on **Always**, it reads only while the page or the display is on the panel.

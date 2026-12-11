@@ -5414,8 +5414,12 @@ test("the Rocket launches card sets the site, the countdown and the switches", a
   await day.click();
   await expectSet(request, { lday: "1" });
   await expect(day).toHaveAttribute("aria-checked", "true");
+  const within = page.getByRole("combobox", { name: "In Rotating, show the page" });
+  await expect(within).toHaveValue("0");
+  await within.selectOption({ label: "Launch within 7 days" });
+  await expectSet(request, { lwithin: "7" });
   const s = await deviceState(request);
-  expect(s.launches).toMatchObject({ site: 1, lead: 60, game: true, after: 10, go: false, night: false, day: true });
+  expect(s.launches).toMatchObject({ site: 1, lead: 60, game: true, after: 10, go: false, night: false, day: true, within: 7 });
 });
 
 test("the Rocket launches card says what comes next", async ({ page, request }) => {

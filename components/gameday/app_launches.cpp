@@ -51,6 +51,8 @@ void LaunchesApp::setup() {
     this->prefs_.site = 0;
   if (!lead_ok(this->prefs_.lead))
     this->prefs_.lead = 0;
+  if (!within_ok(this->prefs_.within))
+    this->prefs_.within = 0;
 }
 
 Rules LaunchesApp::rules() const {
@@ -77,6 +79,10 @@ espn::AppSet LaunchesApp::set(const std::string &key, const std::string &value) 
     if (!number(value, n) || !after_ok(n))
       return espn::AppSet::REFUSED;
     p.after = (uint8_t) n;
+  } else if (key == "lwithin") {
+    if (!number(value, n) || !within_ok(n))
+      return espn::AppSet::REFUSED;
+    p.within = (uint8_t) n;
   } else {
     static const struct {
       const char *key;
@@ -159,11 +165,21 @@ uint32_t LaunchesApp::off_poll_ms_(int64_t now) const {
   return this->poll_ms(now);
 }
 
+uint32_t LaunchesApp::idle_poll_ms(int64_t now) const {
+  // A window needs the schedule while skipped
+  if (this->prefs_.within != 0)
+    return this->poll_ms(now);
+  return this->off_poll_ms_(now);
+}
+
 bool LaunchesApp::idle_skip(int64_t now) const {
-  // Never read: its turn reads
+  // Never read: its turn reads, unless a window waits
   if (this->ok_at_ == 0)
-    return this->fails_ >= kNoDataFails;
-  return next_launch(this->sched_, now, this->rules()) < 0;
+    return this->fails_ >= kNoDataFails || this->prefs_.within != 0;
+  const int i = next_launch(this->sched_, now, this->rules());
+  if (i < 0)
+    return true;
+  return this->prefs_.within != 0 && this->sched_.l[i].net - now > (int64_t) this->prefs_.within * 86400;
 }
 
 std::string LaunchesApp::ticker_warning(int64_t now, uint32_t &color) const {
@@ -243,6 +259,7 @@ void LaunchesApp::state(JsonObject out, int64_t now) const {
   out["game"] = this->takeover_in_game();
   out["night"] = this->light_at_night();
   out["day"] = (this->prefs_.flags & kFlagDay) != 0;
+  out["within"] = this->prefs_.within;
   JsonArray sites = out["sites"].to<JsonArray>();
   for (int i = 0; i < kSites; i++)
     sites.add(site(i).name);

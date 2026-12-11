@@ -284,6 +284,30 @@ void test_frames() {
   espn::app_env().local = nullptr;
 }
 
+// Rotating skips the page until a launch is near.
+void test_window() {
+  espn::app_env().local = eastern;
+  LaunchesApp a;
+  a.setup();
+  LCHECK(a.settings().within == 0);
+  LCHECK(a.set("lwithin", "5") == espn::AppSet::REFUSED && a.set("lwithin", "x") == espn::AppSet::REFUSED);
+  LCHECK(a.set("lwithin", "7") == espn::AppSet::CHANGED && a.set("lwithin", "7") == espn::AppSet::SAME);
+  // Unread with a window: skipped, read while idle
+  LCHECK(a.idle_skip(kRead) && a.idle_poll_ms(kRead) == 0);
+  LCHECK(read_into(a, slurp("fixtures/launches_florida.json"), kRead));
+  LCHECK(a.idle_poll_ms(kRead) == kPollMs);
+  // The next Go launch is almost 9 days out
+  LCHECK(a.idle_skip(kRead) && !a.idle_skip(kNet - 7 * 86400) && !a.idle_skip(kNet - 3600));
+  LCHECK(a.set("lwithin", "14") == espn::AppSet::CHANGED && !a.idle_skip(kRead));
+  LCHECK(a.set("lwithin", "1") == espn::AppSet::CHANGED && a.idle_skip(kNet - 86401) && !a.idle_skip(kNet - 86400));
+  LCHECK(a.set("lwithin", "0") == espn::AppSet::CHANGED && !a.idle_skip(kRead));
+  JsonDocument doc;
+  a.set("lwithin", "30");
+  a.state(doc.to<JsonObject>(), kRead);
+  LCHECK(doc["within"] == 30);
+  espn::app_env().local = nullptr;
+}
+
 // The display: settings, reads, the takeover and a scrub.
 void test_app() {
   espn::app_env().local = eastern;
@@ -411,6 +435,7 @@ int run_launch_tests(int &total_checks) {
   test_phases();
   test_frames();
   test_app();
+  test_window();
   test_rotation();
   test_big_glyphs();
   total_checks += checks;
