@@ -3396,6 +3396,27 @@ test("the idle display offers weather and flights, their timing, and dark at nig
   await expect(page.locator("#rotPgHa")).toBeHidden();
   await expect(idle.locator('option[value="10"]')).toHaveAttribute("hidden", "");
 
+  // Today's calendar: alone, or a page in Rotating.
+  await reset(request, { idle: 0, ha: { tiles: 0, timers: 0, messages: 0, agenda: -1 } });
+  await page.reload();
+  await expect(idle.locator('option[value="12"]')).toHaveText("Calendar");
+  await idle.selectOption("12");
+  await expectSet(request, { idle: "12" });
+  await expect(page.locator("#idleHint")).toContainText("from your calendars");
+  await expect(page.locator("#idleHome")).toBeHidden();
+  await reset(request, { idle: 8, idlepages: 1 });
+  await page.reload();
+  await page.getByRole("switch", { name: "Calendar in Rotating" }).click();
+  await expectSet(request, { idlepages: "257" });
+  await reset(request, { idle: 8, idle_view: "calendar" });
+  await page.reload();
+  await expect(page.locator("#idleNow")).toContainText("today's calendar");
+  // Firmware without it: no choice.
+  await reset(request, { idle: 8, ha: { tiles: 0, timers: 0, messages: 0 } });
+  await page.reload();
+  await expect(page.locator("#rotPgCal")).toBeHidden();
+  await expect(idle.locator('option[value="12"]')).toHaveAttribute("hidden", "");
+
   // No home yet: the page says so.
   await reset(request, { idle: 7 });
   await page.reload();

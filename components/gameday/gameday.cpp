@@ -2449,7 +2449,7 @@ void GamedayComponent::set_idle_turn(int minutes) {
 }
 
 void GamedayComponent::set_idle_pages(int pages) {
-  const uint8_t b = ::espn::idle_rot_byte((uint8_t) pages), hi = ::espn::idle_rot_hi((uint8_t) pages);
+  const uint8_t b = ::espn::idle_rot_byte((uint16_t) pages), hi = ::espn::idle_rot_hi((uint16_t) pages);
   if (::espn::idle_rot_pages(b, hi) == ::espn::idle_rot_pages(this->prefs9_.rot_pages, this->prefs9_.rot_hi))
     return;
   this->prefs9_.rot_pages = b;
@@ -2514,6 +2514,63 @@ void GamedayComponent::ha_tile(int slot, const std::string &label, const std::st
 void GamedayComponent::ha_clear_tile(int slot) {
   if (this->ha_.clear_tile(slot))
     this->emit_({});
+}
+
+void GamedayComponent::ha_agenda(const std::string &events, const std::string &next) {
+  // Needs today's date
+  const int32_t day = this->cal_today_();
+  if (day == 0)
+    return;
+  const bool before = this->cal_ready_();
+  this->cal_ = ::espn::cal_parse(panel_text(events, true), panel_text(next), day);
+  ESP_LOGI(TAG, "Home Assistant calendar: %u events today", (unsigned) this->cal_.events.size());
+  this->cal_key_ = -1;
+  if (this->idle_view_ == ::espn::IdleView::CALENDAR || !before)
+    this->emit_({});
+}
+
+int32_t GamedayComponent::cal_today_() const {
+  if (!this->clock_set_())
+    return 0;
+  ESPTime t = this->time_->now();
+  return t.is_valid() ? (int32_t) t.year * 10000 + t.month * 100 + t.day_of_month : 0;
+}
+
+int GamedayComponent::cal_minute_() const {
+  if (this->time_ == nullptr)
+    return 0;
+  ESPTime t = this->time_->now();
+  return t.is_valid() ? t.hour * 60 + t.minute : 0;
+}
+
+// Sent today; yesterday's list is stale.
+bool GamedayComponent::cal_ready_() const {
+  return this->cal_.day != 0 && this->cal_.day == this->cal_today_();
+}
+
+// Turns every kCalPageSeconds.
+int GamedayComponent::cal_page_() const {
+  const int64_t now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+  const int n = (int) ::espn::cal_pages(this->cal_, this->cal_minute_(), this->board_h_()).size();
+  return n > 1 ? (int) ((now / ::espn::kCalPageSeconds) % n) : 0;
+}
+
+bool GamedayComponent::cal_fields_(UpdateFields &f) {
+  if (!this->cal_ready_())
+    return false;
+  static const char *const kDays[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+  static const char *const kMonths[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+                                        "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+  ESPTime t = this->time_->now();
+  char date[16];
+  snprintf(date, sizeof date, "%s %s %d", kDays[(t.day_of_week + 6) % 7], kMonths[(t.month + 11) % 12],
+           t.day_of_month);
+  ::espn::AppFrame fr;
+  const int w = this->board_px_(), h = this->board_h_();
+  ::espn::cal_frame(this->cal_, this->cal_minute_(), this->cal_page_(), date, w, h, fr);
+  this->frame_fields_(fr, nullptr, ::espn::Display::GAMEDAY, w, h, f, LogoCache::MAIN,
+                      (int64_t) this->time_->timestamp_now());
+  return f.board;
 }
 
 bool GamedayComponent::ha_tiles_ready_() const {
@@ -3075,7 +3132,7 @@ bool GamedayComponent::idle_update_() {
         ::espn::idle_pick(in.show, slots.mask(), home, empty, now, 60 * ::espn::idle_turn_minutes(this->idle_prefs_.turn),
                           (int) teams.size(), ::espn::team_page_seconds(this->idle_prefs_.team_s),
                           ::espn::idle_rot_pages(this->prefs9_.rot_pages, this->prefs9_.rot_hi), this->ha_tiles_ready_(),
-                          la != nullptr && !la->idle_skip(now));
+                          la != nullptr && !la->idle_skip(now), this->cal_ready_());
     pick = p.app;
     if (p.team >= 0 && p.team < (int) teams.size()) {
       team = teams[p.team];
@@ -3181,6 +3238,14 @@ void GamedayComponent::idle_tick_() {
     const int minute = t.is_valid() ? t.hour * 60 + t.minute : -1;
     if (minute != this->idle_minute_) {
       this->idle_minute_ = minute;
+      redraw = true;
+    }
+  }
+  // The calendar's page and its NOW
+  if (this->idle_view_ == ::espn::IdleView::CALENDAR) {
+    const int32_t key = this->cal_page_() * 1440 + this->cal_minute_();
+    if (key != this->cal_key_) {
+      this->cal_key_ = key;
       redraw = true;
     }
   }
@@ -7329,6 +7394,15 @@ void GamedayComponent::idle_fields_(UpdateFields &f) {
     }
     v = ::espn::IdleView::CLOCK;
   }
+  if (v == ::espn::IdleView::CALENDAR) {
+    if (this->cal_fields_(out)) {
+      out.ha_status_text = std::move(f.ha_status_text);
+      out.ha_last_play = std::move(f.ha_last_play);
+      f = std::move(out);
+      return;
+    }
+    v = ::espn::IdleView::CLOCK;
+  }
   if (v == ::espn::IdleView::TILES) {
     if (this->ha_tiles_fields_(out)) {
       out.ha_status_text = std::move(f.ha_status_text);
@@ -8230,6 +8304,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["idlepages"] = ::espn::idle_rot_pages(this->prefs9_.rot_pages, this->prefs9_.rot_hi);
   JsonObject ha = doc["ha"].to<JsonObject>();
   ha["tiles"] = this->ha_.tile_count();
+  ha["agenda"] = this->cal_ready_() ? (int) this->cal_.events.size() : -1;
   ha["timers"] = this->ha_.timers().size();
   ha["messages"] = this->ha_.waiting();
   doc["idle_view"] = this->idle_view_ == ::espn::IdleView::APP && this->idle_app_ != ::espn::Display::GAMEDAY

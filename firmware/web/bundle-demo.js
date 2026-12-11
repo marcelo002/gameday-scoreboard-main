@@ -143,9 +143,9 @@ document.body.innerHTML = `
             <div class="ctl"><label for="idle">Idle display<small id="idleHint"></small></label><select id="idle">
               <option value="0">Next game</option><option value="1">Clock</option><option value="2">Scores</option>
               <option value="3">My team today</option><option value="4">Off or dim</option><option value="5">Team logo</option>
-              <option value="6">Weather</option><option value="7">Flight Tracker</option><option value="8">Rotating</option><option value="9">My teams</option><option value="10" id="idleHaOpt" hidden>Home Assistant</option><option value="11" id="idleRocketOpt" hidden>Rocket launches</option>
+              <option value="6">Weather</option><option value="7">Flight Tracker</option><option value="8">Rotating</option><option value="9">My teams</option><option value="10" id="idleHaOpt" hidden>Home Assistant</option><option value="11" id="idleRocketOpt" hidden>Rocket launches</option><option value="12" id="idleCalOpt" hidden>Calendar</option>
             </select></div>
-            <div id="idlePagesRow" hidden><p class="hint">Pages Rotating shows in turn. At least one stays on.</p><div class="ctl"><label>Weather<small>The weather at home.</small></label><button class="sw" id="rotPg0" aria-label="Weather in Rotating"></button></div><div class="ctl"><label>Flight Tracker<small>The planes near home.</small></label><button class="sw" id="rotPg1" aria-label="Flight Tracker in Rotating"></button></div><div class="ctl"><label>My teams<small>A page for each favorite team.</small></label><button class="sw" id="rotPg2" aria-label="My teams in Rotating"></button></div><div class="ctl"><label>Clock<small>The time and date.</small></label><button class="sw" id="rotPg3" aria-label="Clock in Rotating"></button></div><div class="ctl"><label>Recent scores<small>The latest finals.</small></label><button class="sw" id="rotPg4" aria-label="Recent scores in Rotating"></button></div><div class="ctl"><label>Team logo<small>Your team's logo and next game.</small></label><button class="sw" id="rotPg5" aria-label="Team logo in Rotating"></button></div><div class="ctl" id="rotPgHa" hidden><label>Home Assistant<small>The tiles Home Assistant sets.</small></label><button class="sw" id="rotPg6" aria-label="Home Assistant in Rotating"></button></div><div class="ctl" id="rotPgRocket" hidden><label>Rocket launches<small>The next launch near you.</small></label><button class="sw" id="rotPg7" aria-label="Rocket launches in Rotating"></button></div></div>
+            <div id="idlePagesRow" hidden><p class="hint">Pages Rotating shows in turn. At least one stays on.</p><div class="ctl"><label>Weather<small>The weather at home.</small></label><button class="sw" id="rotPg0" aria-label="Weather in Rotating"></button></div><div class="ctl"><label>Flight Tracker<small>The planes near home.</small></label><button class="sw" id="rotPg1" aria-label="Flight Tracker in Rotating"></button></div><div class="ctl"><label>My teams<small>A page for each favorite team.</small></label><button class="sw" id="rotPg2" aria-label="My teams in Rotating"></button></div><div class="ctl"><label>Clock<small>The time and date.</small></label><button class="sw" id="rotPg3" aria-label="Clock in Rotating"></button></div><div class="ctl"><label>Recent scores<small>The latest finals.</small></label><button class="sw" id="rotPg4" aria-label="Recent scores in Rotating"></button></div><div class="ctl"><label>Team logo<small>Your team's logo and next game.</small></label><button class="sw" id="rotPg5" aria-label="Team logo in Rotating"></button></div><div class="ctl" id="rotPgHa" hidden><label>Home Assistant<small>The tiles Home Assistant sets.</small></label><button class="sw" id="rotPg6" aria-label="Home Assistant in Rotating"></button></div><div class="ctl" id="rotPgRocket" hidden><label>Rocket launches<small>The next launch near you.</small></label><button class="sw" id="rotPg7" aria-label="Rocket launches in Rotating"></button></div><div class="ctl" id="rotPgCal" hidden><label>Calendar<small>Today's events from Home Assistant.</small></label><button class="sw" id="rotPg8" aria-label="Calendar in Rotating"></button></div></div>
             <div class="ctl" id="idleTurnRow" hidden><label for="idleturn">Each page for<small>My teams uses Each team for.</small></label><select id="idleturn" aria-label="Each page for"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>
             <div class="ctl" id="idleTeamRow" hidden><label for="idleteam">Each team for<small>Each favorite with a game to come gets a page.</small></label><select id="idleteam" aria-label="Each team for"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option></select></div>
             <div class="ctl" id="idleSoonRow" hidden><label for="idlesoon">Next game back<small>The board returns this long before a game you follow starts.</small></label><select id="idlesoon" aria-label="Next game back"><option value="0">At the start</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option></select></div>
@@ -993,6 +993,7 @@ const IDLE_HINTS = [
 "A page for each favorite team with a game to come: its logo, record, last result and next game. Needs Favorite teams.",
 "Up to four values Home Assistant sends, like the temperature inside. The clock until it sends one.",
 "The next rocket launch from the site you pick under Rocket launches: the rocket, its mission, the time and the countdown to it.",
+"Today's events that Home Assistant sends from your calendars. The clock until it sends today's.",
 ];
 const idleSelect = $("#idle");
 idleSelect.onchange = () => setGD({ idle: idleSelect.value });
@@ -1001,7 +1002,7 @@ idleTurn.onchange = () => setGD({ idleturn: idleTurn.value });
 const idleSoon = $("#idlesoon");
 idleSoon.onchange = () => setGD({ idlesoon: idleSoon.value });
 const rotPages = () => (S && S.idlepages !== undefined ? Number(S.idlepages) : 7);
-for (let i = 0; i < 8; i++) {
+for (let i = 0; i < 9; i++) {
 const b = $("#rotPg" + i);
 b.setAttribute("role", "switch");
 b.onclick = () => {
@@ -1028,7 +1029,7 @@ const show = Number(S.idle) || 0;
 if (document.activeElement !== idleSelect) idleSelect.value = String(show);
 $("#idleHint").textContent = IDLE_HINTS[show] || "";
 $("#idleDimRow").hidden = show !== 4;
-const app = show >= 6 && show <= 11;
+const app = show >= 6 && show <= 12;
 const rot = rotPages();
 const ha = !!S.ha;
 $("#idleHaOpt").hidden = !ha;
@@ -1036,8 +1037,11 @@ $("#rotPgHa").hidden = !ha;
 const rockets = (S.displays || []).some((d) => d.id === ROCKET_ID);
 $("#idleRocketOpt").hidden = !rockets;
 $("#rotPgRocket").hidden = !rockets;
+const cal = !!S.ha && S.ha.agenda !== undefined;
+$("#idleCalOpt").hidden = !cal;
+$("#rotPgCal").hidden = !cal;
 $("#idlePagesRow").hidden = show !== 8 || S.idlepages === undefined;
-for (let i = 0; i < 8; i++) {
+for (let i = 0; i < 9; i++) {
 const b = $("#rotPg" + i), lit = !!(rot & (1 << i));
 setOn(b, lit, "aria-checked");
 b.disabled = lit && (rot & (rot - 1)) === 0;
@@ -1075,7 +1079,7 @@ nightBri.value = S.nightbri || 1;
 $("#nightbriVal").textContent = String(S.nightbri || 1);
 }
 const now = { clock: "the clock", scores: "recent scores", today: "today's game", logo: "your team's logo",
-weather: "the weather", flights: "the planes nearby", teams: "your teams", tiles: "the Home Assistant tiles",
+weather: "the weather", flights: "the planes nearby", teams: "your teams", tiles: "the Home Assistant tiles", calendar: "today's calendar",
 launches: "the next rocket launch" }[S.idle_view];
 const main = ((S.displays || []).find((d) => d.id === Number(S.display || 0)) || {}).key;
 const wakes = { f1: "an F1 session is on", markets: "a market you listed opens", flights: "a plane comes near",

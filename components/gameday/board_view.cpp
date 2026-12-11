@@ -340,6 +340,9 @@ void put_texts(BoardView &v, const UpdateFields &f) {
                                                                         : LV_TEXT_ALIGN_LEFT;
     if (lv_obj_get_style_text_align(l, LV_PART_MAIN) != align)
       lv_obj_set_style_text_align(l, align, 0);
+    const lv_label_long_mode_t mode = t.scroll ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_CLIP;
+    if (lv_label_get_long_mode(l) != mode)
+      lv_label_set_long_mode(l, mode);
     put_color(l, t.color);
     put_changed(l, t.text.c_str());
     show(l, true);

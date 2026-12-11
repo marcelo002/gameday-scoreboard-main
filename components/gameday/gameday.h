@@ -33,6 +33,7 @@
 #include "field.h"
 #include "follow.h"
 #include "guard.h"
+#include "calendar.h"
 #include "ha_pages.h"
 #include "health.h"
 #include "hotspot.h"
@@ -441,6 +442,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void ha_clear_timer(const std::string &name);
   void ha_tile(int slot, const std::string &label, const std::string &value, const std::string &color);
   void ha_clear_tile(int slot);
+  // Today's events, from Home Assistant (calendar.h).
+  void ha_agenda(const std::string &events, const std::string &next);
   // The idle or night cap is darker than want.
   bool idle_dimmed(uint8_t want) const {
     return ::espn::idle_caps(want, this->idle_, this->idle_prefs_.night_bri, this->idle_prefs_.dim, this->night_.on);
@@ -1562,6 +1565,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool ha_fields_(UpdateFields &f);
   bool ha_tiles_fields_(UpdateFields &f);
   bool ha_tiles_ready_() const;
+  // Today's calendar page.
+  ::espn::Agenda cal_;
+  int32_t cal_key_{-1};  // page and minute drawn
+  int32_t cal_today_() const;  // yyyymmdd; 0 unset
+  int cal_minute_() const;
+  bool cal_ready_() const;
+  int cal_page_() const;
+  bool cal_fields_(UpdateFields &f);
   bool ha_drawing_{false};
   bool ha_draw_(const UpdateFields &f);
   // The launch countdown over the board.

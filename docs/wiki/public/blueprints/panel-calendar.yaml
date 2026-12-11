@@ -1,0 +1,110 @@
+blueprint:
+  name: Send today's calendar to the Game Day Scoreboard
+  description: >-
+    Sends today's events from the calendars you pick to the panel's Calendar
+    page, each in its calendar's color, with the next event after today for
+    a day with nothing left. It sends them every 15 minutes, just after
+    midnight, when Home Assistant starts and when a calendar's event starts
+    or ends. Pick Calendar for the panel's idle display, or turn it on under
+    Rotating, on the device page.
+  domain: automation
+  source_url: https://github.com/ApolloAutomation/gameday-scoreboard-main/blob/main/docs/wiki/public/blueprints/panel-calendar.yaml
+  input:
+    panel:
+      name: Panel
+      description: >-
+        The panel's name in its actions. For esphome.gameday_2f6a70_set_calendar,
+        enter gameday_2f6a70.
+      selector:
+        text: {}
+    calendars:
+      name: Calendars
+      description: The calendars whose events show.
+      selector:
+        entity:
+          filter:
+            - domain: calendar
+          multiple: true
+    colors:
+      name: Colors
+      description: >-
+        One per calendar, in the same order, separated by commas, like
+        "cyan, orange, purple". A name like green or a hex color like
+        "#FF8C1E". Leave empty for a different color each.
+      default: ""
+      selector:
+        text: {}
+
+mode: restart
+
+variables:
+  panel: !input panel
+  calendars: !input calendars
+  colors_in: !input colors
+  palette: ["cyan", "orange", "purple", "blue", "green", "yellow", "pink", "red"]
+  colors: "{{ (colors_in.split(',') | map('trim') | list) if colors_in else [] }}"
+
+triggers:
+  - trigger: time_pattern
+    minutes: "/15"
+  - trigger: time
+    at: "00:00:30"
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id: !input calendars
+
+actions:
+  - action: calendar.get_events
+    target:
+      entity_id: "{{ calendars }}"
+    data:
+      start_date_time: "{{ today_at() }}"
+      end_date_time: "{{ today_at() + timedelta(days=1) }}"
+    response_variable: today
+  - action: calendar.get_events
+    target:
+      entity_id: "{{ calendars }}"
+    data:
+      start_date_time: "{{ today_at() + timedelta(days=1) }}"
+      end_date_time: "{{ today_at() + timedelta(days=15) }}"
+    response_variable: later
+  - variables:
+      events: >-
+        {% set ns = namespace(lines=[]) %}
+        {% set day0 = today_at() %}{% set day1 = today_at() + timedelta(days=1) %}
+        {% for cal in calendars %}
+          {% set i = loop.index0 %}
+          {% set color = colors[i] if colors | length > i and colors[i] else palette[i % palette | length] %}
+          {% for e in (today[cal].events if cal in today else []) %}
+            {% if 'T' in e.start %}
+              {% set s = as_datetime(e.start) | as_local %}{% set t = as_datetime(e.end) | as_local %}
+              {% set a = '00:00' if s < day0 else s.strftime('%H:%M') %}
+              {% set b = '24:00' if t >= day1 else t.strftime('%H:%M') %}
+              {% set ns.lines = ns.lines + [color ~ '|' ~ a ~ '|' ~ b ~ '|' ~ e.summary | replace('\n', ' ')] %}
+            {% else %}
+              {% set ns.lines = ns.lines + [color ~ '|||' ~ e.summary | replace('\n', ' ')] %}
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+        {{ ns.lines | join('\n') }}
+      next: >-
+        {% set ns = namespace(all=[]) %}
+        {% for cal in calendars %}
+          {% for e in (later[cal].events if cal in later else []) %}
+            {% set s = (as_datetime(e.start) | as_local) if 'T' in e.start else none %}
+            {% if s is not none and s >= today_at() + timedelta(days=1) %}
+              {% set when = s.strftime('%a ') ~ s.strftime('%I:%M').lstrip('0') ~ ('A' if s.hour < 12 else 'P') %}
+              {% set ns.all = ns.all + [{'key': s.strftime('%Y-%m-%d %H:%M'), 'when': when, 'title': e.summary}] %}
+            {% elif s is none and e.start > (today_at() | string)[:10] %}
+              {% set d = as_datetime(e.start ~ 'T00:00:00') %}
+              {% set ns.all = ns.all + [{'key': e.start ~ ' 00:00', 'when': d.strftime('%a') ~ ', all day', 'title': e.summary}] %}
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+        {% set first = ns.all | sort(attribute='key') | first %}
+        {{ (first.when ~ '|' ~ first.title | replace('\n', ' ')) if first else '' }}
+  - action: "esphome.{{ panel }}_set_calendar"
+    data:
+      events: "{{ events }}"
+      next: "{{ next }}"
