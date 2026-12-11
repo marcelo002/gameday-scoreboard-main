@@ -305,6 +305,7 @@
         <div class="ctl"><label for="rocketAfter">After liftoff, show for<small>"LIFTOFF" with the direction to look.</small></label><select id="rocketAfter" aria-label="After liftoff, show for"><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>
         <div class="ctl"><label>Light the panel at night<small>Night launches are the best ones to see. Off: the countdown waits for the night hours to end.</small></label><button class="sw" id="rocketNight" aria-label="Light the panel at night"></button></div>
         <div class="ctl"><label>Launch day in the ticker<small>On launch day, the ticker mentions it, like "Falcon 9 tonight 3:53 AM, Go".</small></label><button class="sw" id="rocketDay" aria-label="Launch day in the ticker"></button></div>
+        <div class="ctl"><label for="rocketWithin">In Rotating, show the page<small>Skip the launch page until the next launch is this close.</small></label><select id="rocketWithin" aria-label="In Rotating, show the page"><option value="0">Always</option><option value="30">Launch within 30 days</option><option value="14">Launch within 14 days</option><option value="7">Launch within 7 days</option><option value="3">Launch within 3 days</option><option value="1">Launch within 1 day</option></select></div>
         <p class="hint" id="rocketNow" role="status"></p>
       </details>
       <details class="card" id="favCard">
@@ -613,7 +614,7 @@
     flyhome: String, flyplace: String, flyradius: String, flyreceiver: String, wxticker: (v) => v === "1",
     wxhide: Number, flyhide: Number, flyfar: (v) => v === "1",
     lsite: Number, llead: Number, lafter: Number, lgo: (v) => v === "1", lgame: (v) => v === "1",
-    lnight: (v) => v === "1", lday: (v) => v === "1",
+    lnight: (v) => v === "1", lday: (v) => v === "1", lwithin: Number,
     live: (v) => v.split(",").filter(Boolean),
     team: (v) => ref(v),
     favs: (v) => v.split(",").filter(Boolean).map(ref),
@@ -3469,7 +3470,7 @@
     const l = (S && S.launches) || {};
     return S && S[key] !== undefined ? S[key] : l[field];
   };
-  [["rocketSite", "lsite"], ["rocketLead", "llead"], ["rocketGame", "lgame"], ["rocketAfter", "lafter"]].forEach(([id, key]) => {
+  [["rocketSite", "lsite"], ["rocketLead", "llead"], ["rocketGame", "lgame"], ["rocketAfter", "lafter"], ["rocketWithin", "lwithin"]].forEach(([id, key]) => {
     $("#" + id).onchange = () => setGD({ [key]: $("#" + id).value });
   });
   [["rocketGo", "lgo", "go"], ["rocketNight", "lnight", "night"], ["rocketDay", "lday", "day"]].forEach(([id, key, field]) => {
@@ -3491,6 +3492,7 @@
     pick(site, rocketVal("lsite", "site"));
     pick($("#rocketLead"), rocketVal("llead", "lead"));
     pick($("#rocketAfter"), rocketVal("lafter", "after"));
+    pick($("#rocketWithin"), rocketVal("lwithin", "within") || 0);
     pick($("#rocketGame"), rocketVal("lgame", "game") ? 1 : 0);
     setOn($("#rocketGo"), !!rocketVal("lgo", "go"), "aria-checked");
     setOn($("#rocketNight"), !!rocketVal("lnight", "night"), "aria-checked");
@@ -3499,7 +3501,7 @@
     const lead = Number(rocketVal("llead", "lead")) || 0;
     $("#rocketSum").textContent = n ? n.rocket + " \u00b7 " + n.when : l.status === "ok" ? "None coming up" : "";
     let line = l.status === "failing" ? "Can't reach the launch schedule right now. The panel keeps trying."
-      : l.status === "waiting" ? "The panel reads the schedule when the page first shows, or right away with a countdown or the ticker line on."
+      : l.status === "waiting" ? "The panel reads the schedule when the page first shows, or right away with a countdown, the ticker line or a Rotating window on."
         : !n ? "No launches coming up from there."
           : "Next: " + n.rocket + (n.mission ? ", " + n.mission : "") + (n.site ? " from " + n.site + (n.pad ? " " + n.pad : "") : "") +
             ", " + n.when + ", " + n.st + "." +

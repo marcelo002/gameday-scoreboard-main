@@ -10,7 +10,7 @@
 namespace launch {
 
 // Its set keys, nullptr-ended; tests/web/mock_device.py reads this list.
-constexpr const char *kLaunchSetKeys[] = {"lsite", "llead", "lafter", "lgo", "lgame", "lnight", "lday", nullptr};
+constexpr const char *kLaunchSetKeys[] = {"lsite", "llead", "lafter", "lgo", "lgame", "lnight", "lday", "lwithin", nullptr};
 
 // Saved as it is: a new size resets it.
 struct Prefs {
@@ -18,7 +18,8 @@ struct Prefs {
   uint8_t lead{0};   // countdown minutes; 0 off
   uint8_t after{0};  // liftoff page minutes; 0 default
   uint8_t flags{0};  // kFlag* bits; 0 the defaults
-  uint8_t spare[4]{};
+  uint8_t within{0};  // rotation only within days; 0 always
+  uint8_t spare[3]{};
 } __attribute__((packed));
 static_assert(sizeof(Prefs) == 8, "Prefs is saved as it is: a new size resets the launch settings");
 
@@ -32,6 +33,7 @@ constexpr int kAfterDefault = 5;
 inline bool lead_ok(int m) { return m == 0 || m == 10 || m == 30 || m == 60 || m == 120; }
 inline bool after_ok(int m) { return m == 2 || m == 5 || m == 10; }
 inline int after_minutes(uint8_t saved) { return after_ok(saved) ? saved : kAfterDefault; }
+inline bool within_ok(int d) { return d == 0 || d == 1 || d == 3 || d == 7 || d == 14 || d == 30; }
 
 // Hourly, and every 10 minutes near a liftoff.
 constexpr uint32_t kPollMs = 60 * 60 * 1000;
@@ -58,7 +60,7 @@ class LaunchesApp final : public espn::App {
   bool busy(int64_t now) const override { return this->phase(now) != Phase::NONE; }
   uint32_t poll_ms(int64_t now) const override;
   uint32_t night_poll_ms(int64_t now) const override { return this->off_poll_ms_(now); }
-  uint32_t idle_poll_ms(int64_t now) const override { return this->off_poll_ms_(now); }
+  uint32_t idle_poll_ms(int64_t now) const override;
   bool idle_skip(int64_t now) const override;
   std::string ticker_warning(int64_t now, uint32_t &color) const override;
   bool request(int64_t now, espn::AppRequest &out) override;
