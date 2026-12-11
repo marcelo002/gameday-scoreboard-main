@@ -229,6 +229,10 @@ font:
           - '¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿'
           - 'ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞß'
           - 'àáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ'
+      # Home Assistant's alert icons (scripts/build_icon_font.py)
+      - file: fonts/panel-icons-8.bdf
+        glyphs: &icon_glyphs
+          - "\uE000\uE001\uE002\uE003\uE004\uE005\uE006\uE007\uE008\uE009\uE00A\uE00B\uE00C\uE00D\uE00E\uE00F"
   - id: !extend spleen_12
     file: "${spleen_url}/spleen-6x12.bdf"
     glyphs: &panel_glyphs
@@ -238,9 +242,15 @@ font:
       - '¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿'
       - 'ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞß'
       - 'àáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ'
+    extras:
+      - file: fonts/panel-icons-12.bdf
+        glyphs: *icon_glyphs
   - id: !extend spleen_16
     file: "${spleen_url}/spleen-8x16.bdf"
     glyphs: *panel_glyphs
+    extras:
+      - file: fonts/panel-icons-16.bdf
+        glyphs: *icon_glyphs
   # Large clock, splash and weather digits; few glyphs save flash
   - file: "${spleen_url}/spleen-12x24.bdf"
     id: spleen_24
@@ -303,6 +313,35 @@ api:
       description: Take the message down, and any waiting behind it.
       then:
         - lambda: 'id(gameday_ctl).ha_clear_message();'
+    - action: set_alert
+      description: Keep an alert in the ticker until clear_alert takes it down.
+      variables:
+        name:
+          type: string
+          description: A short name to clear it by later.
+          example: "package"
+        message:
+          type: string
+          description: Up to 32 characters.
+          example: "Package out front"
+        icon:
+          type: string
+          description: package, washer, garage, battery, ac, door, bell, warning, trash, mail, car, home, check, info, timer, water or none.
+          example: "package"
+        color:
+          type: string
+          description: A name like red or green, or a hex color like "#FF8C1E".
+          example: "orange"
+      then:
+        - lambda: 'id(gameday_ctl).ha_alert(name, message, icon, color);'
+    - action: clear_alert
+      description: Take an alert down. An empty name clears them all.
+      variables:
+        name:
+          type: string
+          example: "package"
+      then:
+        - lambda: 'id(gameday_ctl).ha_clear_alert(name);'
     - action: show_timer
       description: Count a timer down on the panel. 0 seconds shows it as done.
       variables:

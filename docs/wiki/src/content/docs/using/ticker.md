@@ -104,6 +104,12 @@ The ticker also says when something needs your attention:
 
 For the messages that take over the whole board, see [Panel messages](/help/panel-messages/).
 
+## Home Assistant alerts
+
+:::note[Coming in the next release]
+Alerts from Home Assistant, like **Package out front**, lead the ticker in their own color with a small icon, until Home Assistant takes them down. A dot at the ticker's right end shows one is up, and during play only the dot shows. See [Home Assistant](/using/home-assistant/#alerts).
+:::
+
 ## Weather warnings
 
 With **Weather warnings in the ticker** on in the device page's Weather card, the National Weather Service's warnings and watches for your home lead the main board's ticker, in red for a warning and orange for a watch, like **Winter Storm Warning until 10a Sat**, whatever the board shows. It's off to start, and needs a home in the US. See [Weather](/using/weather/#warnings-in-the-ticker).

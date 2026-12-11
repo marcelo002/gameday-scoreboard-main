@@ -2486,6 +2486,33 @@ void GamedayComponent::ha_clear_message() {
   this->ha_update_(true);
 }
 
+void GamedayComponent::ha_alert(const std::string &name, const std::string &message, const std::string &icon,
+                                const std::string &color) {
+  ::espn::HaAlert a;
+  a.name = panel_text(name);
+  a.text = panel_text(message);
+  a.icon = ::espn::ha_alert_icon(icon);
+  a.color = ::espn::ha_color(color, 0xFFFFFF);
+  if (a.name.empty()) {
+    ESP_LOGW(TAG, "Home Assistant alert refused: no name");
+    return;
+  }
+  const bool full = this->ha_.alerts().size() >= ::espn::kHaAlerts;
+  const std::string n = a.name, t = a.text;
+  if (!this->ha_.set_alert(std::move(a)))
+    return;
+  ESP_LOGI(TAG, "Home Assistant alert %s: %s%s", n.c_str(), t.c_str(), full ? " (the oldest dropped)" : "");
+  this->emit_({});
+}
+
+void GamedayComponent::ha_clear_alert(const std::string &name) {
+  const std::string n = panel_text(name);
+  if (!this->ha_.clear_alert(n))
+    return;
+  ESP_LOGI(TAG, "Home Assistant alert cleared: %s", n.empty() ? "all" : n.c_str());
+  this->emit_({});
+}
+
 void GamedayComponent::ha_timer(const std::string &name, int seconds, bool paused) {
   if (!this->clock_set_())
     return;
@@ -7689,6 +7716,14 @@ void GamedayComponent::draw_(const UpdateFields &f) {
   // A display's warning leads the main board's ticker
   uint32_t color = 0;
   board_ticker_lead(this->ticker_warning_(color), color);
+  // Home Assistant's alerts: words between plays, the dot always
+  const auto &alerts = this->ha_.alerts();
+  const bool shown = !alerts.empty() && !this->idle_.night && !this->demo_playing_();
+  std::vector<TickerSpan> spans;
+  std::string words;
+  if (::espn::ha_alert_words(shown, f.game_state, this->ha_game_().status_name))
+    words = ::espn::ha_alert_lead(alerts, spans);
+  board_ticker_alerts(words, spans, shown ? alerts.back().color : 0);
 #endif
   for (auto &cb : this->callbacks_)
     cb(f);
@@ -8347,6 +8382,14 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   ha["agenda"] = this->cal_ready_() ? (int) this->cal_.events.size() : -1;
   ha["timers"] = this->ha_.timers().size();
   ha["messages"] = this->ha_.waiting();
+  JsonArray al = ha["alerts"].to<JsonArray>();
+  for (const ::espn::HaAlert &a : this->ha_.alerts()) {
+    JsonObject o = al.add<JsonObject>();
+    o["name"] = a.name;
+    o["text"] = a.text;
+    o["color"] = a.color;
+    o["icon"] = a.icon == 0 ? "" : ::espn::kHaAlertIcons[a.icon - 1];
+  }
   doc["idle_view"] = this->idle_view_ == ::espn::IdleView::APP && this->idle_app_ != ::espn::Display::GAMEDAY
                          ? ::espn::display_key(this->idle_app_)
                          : ::espn::idle_view_key(this->idle_view_);
@@ -9142,6 +9185,9 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
         break;
       case ::espn::SetKind::PAGE_TIME:
         this->set_page_time(op.slot, op.value);
+        break;
+      case ::espn::SetKind::ALERT_CLEAR:
+        this->ha_clear_alert(op.name);
         break;
       case ::espn::SetKind::BET:
         this->set_bet_(op.slot, op.bet);

@@ -440,6 +440,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Home Assistant's actions (ha_pages.h).
   void ha_message(const std::string &text, int seconds, const std::string &color, const std::string &icon);
   void ha_clear_message();
+  // Stays in the ticker until cleared; "" clears all.
+  void ha_alert(const std::string &name, const std::string &message, const std::string &icon,
+                const std::string &color);
+  void ha_clear_alert(const std::string &name);
   void ha_timer(const std::string &name, int seconds, bool paused);
   void ha_clear_timer(const std::string &name);
   void ha_tile(int slot, const std::string &label, const std::string &value, const std::string &color);

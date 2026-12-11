@@ -702,6 +702,8 @@ jobs:
         run: python3 scripts/build_airports.py --check
       - name: The small font's Latin-1 is built from Spleen
         run: python3 scripts/build_small_font.py --check
+      - name: The alert icons are built from their art
+        run: python3 scripts/build_icon_font.py --check
       - name: Site pages have their search and sharing tags
         run: python3 scripts/site_seo.py check docs/site
       - name: Device page mock matches the firmware's set table

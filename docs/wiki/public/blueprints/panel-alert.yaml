@@ -1,0 +1,103 @@
+blueprint:
+  name: Keep an alert on the Game Day Scoreboard
+  description: >-
+    Puts an alert in the panel's ticker while an entity is on, like a package
+    waiting or the garage door open, and takes it down when it turns off. It
+    sends the alert again when Home Assistant starts and every 15 minutes, so
+    a panel that restarted gets it back. It can also show a message once when
+    the entity turns on.
+  domain: automation
+  source_url: https://github.com/ApolloAutomation/gameday-scoreboard-main/blob/main/docs/wiki/public/blueprints/panel-alert.yaml
+  input:
+    panel:
+      name: Panel
+      description: >-
+        The panel's name in its actions. For esphome.gameday_2f6a70_set_alert,
+        enter gameday_2f6a70.
+      selector:
+        text: {}
+    entity:
+      name: Entity
+      description: The alert shows while this is on (or open, home, detected).
+      selector:
+        entity: {}
+    name:
+      name: Alert name
+      description: A short name the panel knows it by, like package. Each alert needs its own.
+      selector:
+        text: {}
+    message:
+      name: Message
+      description: Up to 32 characters.
+      selector:
+        text: {}
+    icon:
+      name: Icon
+      default: none
+      selector:
+        select:
+          options: [none, package, washer, garage, battery, ac, door, bell, warning, trash, mail, car, home, check, info, timer, water]
+    color:
+      name: Color
+      description: A name like orange or red, or a hex color like "#FF8C1E".
+      default: orange
+      selector:
+        text: {}
+    popup:
+      name: Also show a message when it turns on
+      description: Fills the board for the time below, once.
+      default: false
+      selector:
+        boolean: {}
+    popup_seconds:
+      name: Message for
+      default: 300
+      selector:
+        number:
+          min: 5
+          max: 600
+          unit_of_measurement: s
+
+mode: queued
+
+variables:
+  panel: !input panel
+  entity: !input entity
+  name: !input name
+  message: !input message
+  icon: !input icon
+  color: !input color
+  popup: !input popup
+  popup_seconds: !input popup_seconds
+  active: "{{ states(entity) in ['on', 'open', 'home', 'detected', 'true', 'unlocked'] }}"
+
+triggers:
+  - trigger: state
+    entity_id: !input entity
+    id: change
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: "/15"
+
+actions:
+  - if: "{{ active }}"
+    then:
+      - action: "esphome.{{ panel }}_set_alert"
+        data:
+          name: "{{ name }}"
+          message: "{{ message }}"
+          icon: "{{ icon }}"
+          color: "{{ color }}"
+      - if: "{{ popup and trigger.id == 'change' and trigger.from_state is not none and trigger.from_state.state != trigger.to_state.state }}"
+        then:
+          - action: "esphome.{{ panel }}_show_styled_message"
+            data:
+              message: "{{ message }}"
+              icon: "{{ icon if icon in ['bell', 'door', 'washer', 'car', 'warning', 'check', 'info', 'timer', 'mail', 'trash', 'home'] else 'none' }}"
+              color: "{{ color }}"
+              seconds: "{{ popup_seconds | int }}"
+    else:
+      - action: "esphome.{{ panel }}_clear_alert"
+        data:
+          name: "{{ name }}"

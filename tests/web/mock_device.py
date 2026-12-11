@@ -431,7 +431,7 @@ INITIAL = {
     "nightdark": False, "idleturn": 2, "idlesoon": 60, "idleteam": 20, "idlepages": 7,
     # Rotating time per page by idlepages bit: 0 default, -1 one round
     "pagetimes": [0] * LIMITS["kRotBits"], "rotcycle": 300,
-    "ha": {"tiles": 0, "timers": 0, "messages": 0, "agenda": -1},
+    "ha": {"tiles": 0, "timers": 0, "messages": 0, "agenda": -1, "alerts": []},
     "idle_view": "", "night_now": False, "dark": False,
     # split 0-8 (split.h); state_doc() derives split_at, split_now
     "split": 0, "splitteam": {}, "split_at": "", "split_now": "",
@@ -1177,6 +1177,9 @@ def apply_set(kv):
                 else:
                     sec = min(LIMITS["kRotTimeMax"], max(LIMITS["kRotTimeMin"], sec))
                     STATE["pagetimes"][bit] = sec // LIMITS["kRotTimeStep"] * LIMITS["kRotTimeStep"]
+        elif k == "alertclear":
+            if v:
+                STATE["ha"]["alerts"] = [a for a in STATE["ha"]["alerts"] if a["name"] != v]
         elif k in MARKET_KEYS:
             markets_set(k, v)
         elif k in FLIGHT_SET_KEYS:

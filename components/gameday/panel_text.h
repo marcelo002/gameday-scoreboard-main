@@ -26,6 +26,9 @@ static_assert(sizeof(kLatinExtendedA) == 0x180 - 0x100 + 1, "one letter per code
 
 // Appends what the panel draws for one code point outside ASCII. Latin-1
 // itself is copied by the caller, since its bytes are already right.
+// Private-use code points the small fonts draw as icons
+constexpr uint32_t kPanelIconFirst = 0xE000, kPanelIconLast = 0xE00F;
+
 inline void panel_text_append_(std::string &out, uint32_t cp) {
   switch (cp) {
     case 0x00A0:  // no-break space
@@ -171,7 +174,8 @@ inline std::string panel_text(const std::string &in, bool lines = false) {
       i++;
       continue;
     }
-    if (cp >= 0x00A1 && cp <= 0x00FF && cp != 0x00AD)
+    // Latin-1, and the ticker's icons (fonts/panel-icons-*.bdf)
+    if ((cp >= 0x00A1 && cp <= 0x00FF && cp != 0x00AD) || (cp >= kPanelIconFirst && cp <= kPanelIconLast))
       out.append(in, i, n);
     else
       panel_text_append_(out, cp);
