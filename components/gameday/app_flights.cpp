@@ -432,6 +432,11 @@ bool FlightsApp::idle_skip(int64_t now) const {
   return prefs_home(this->prefs_).valid() && this->got_s_ != 0 && now - this->got_s_ <= kOldS && this->near_.n == 0;
 }
 
+// Card and list, or one when the other is off.
+uint32_t FlightsApp::round_s(int64_t /*now*/) const {
+  return (this->prefs_.hide & kHideAll) != 0 ? kScreenMs / 1000 : 2 * kScreenMs / 1000;
+}
+
 uint32_t FlightsApp::idle_poll_ms(int64_t now) const {
   if (!espn::app_env().idle_sky)
     return 0;

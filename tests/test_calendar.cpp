@@ -175,11 +175,16 @@ void test_rotation() {
   CCHECK(idle_pick(cal, both, true, false, 0, 120, 0, 20, kRotDefault, false, false, false).app == Display::GAMEDAY);
   const uint16_t pages = kRotWeather | kRotCalendar | kRotClock;
   const uint8_t rot = (uint8_t) IdleShow::ROTATE;
-  CCHECK(idle_pick(rot, both, true, false, 10, 120, 0, 20, pages, false, false, true).app == Display::WEATHER);
-  CCHECK(idle_pick(rot, both, true, false, 130, 120, 0, 20, pages, false, false, true).view == IdleView::CALENDAR);
-  CCHECK(idle_pick(rot, both, true, false, 250, 120, 0, 20, pages, false, false, true).view == IdleView::CLOCK);
+  RotTurn turn;
+  auto pick = [&](int64_t now, bool cal) {
+    return idle_pick(rot, both, true, false, now, 120, 0, 20, pages, false, false, cal, &turn);
+  };
+  CCHECK(pick(10, true).app == Display::WEATHER);
+  CCHECK(pick(130, true).view == IdleView::CALENDAR);
+  CCHECK(pick(250, true).view == IdleView::CLOCK);
   // Nothing sent today: skipped
-  CCHECK(idle_pick(rot, both, true, false, 130, 120, 0, 20, pages, false, false, false).view == IdleView::CLOCK);
+  turn = RotTurn{};
+  CCHECK(pick(10, false).app == Display::WEATHER && pick(130, false).view == IdleView::CLOCK);
   CCHECK(idle_rot_pages(idle_rot_byte(kRotCalendar), idle_rot_hi(kRotCalendar)) == kRotCalendar);
   CCHECK(idle_rot_hi(kRotCalendar | kRotLaunches) == 3 && idle_rot_byte(kRotCalendar) == kRotSaved);
   CCHECK(idle_rot_pages(idle_rot_byte(kRotEvery), idle_rot_hi(kRotEvery)) == kRotEvery);

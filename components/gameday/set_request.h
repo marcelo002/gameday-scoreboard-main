@@ -35,7 +35,7 @@ constexpr const char *kSetKeys[] = {"follow",    "team",       "mode",      "rot
                                     "beta",      "alerts",     "alertfav",
                                     "anim",      "watch",     "watchstay",  "watchmine", "standing", "clocksize",  "textsize",
                                     "sportview", "idle",      "idledim",    "night",     "nightstart", "nightend", "nightbri",
-                                    "nightdark", "idleturn",   "idlesoon",  "idleteam",  "idlepages",
+                                    "nightdark", "idleturn",   "idlesoon",  "idleteam",  "idlepages", "pagetime",
                                     "betdel",    "bet",        "propdel",   "prop",     "playerdel",  "player",
                                     "display",   "splitteam",  "split",     "full",     "areadetail"};
 
@@ -279,6 +279,7 @@ enum class SetKind : uint8_t {
   IDLE_SOON,    // value, minutes before a game; 0 never
   IDLE_TEAM,    // value, seconds per team summary page
   IDLE_PAGES,   // value, Rotating's pages (kRot* bits)
+  PAGE_TIME,    // slot (kRot* bit index), value: seconds, 0 default, -1 one round
   BET,          // slot (0 first empty), bet: a manual bet
   BET_DEL,      // slot: empties it
   PROP,         // slot (0 first empty), prop: a player prop bet
@@ -699,6 +700,28 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::IDLE_PAGES;
     op.value = read_int(v);
     return op.value >= 1 && op.value <= kRotEvery;
+  }
+  if (k == "pagetime") {
+    // "0:30": weather 30 s; teams use idleteam
+    op.kind = SetKind::PAGE_TIME;
+    const size_t c = v.find(':');
+    if (c == std::string::npos || c == 0 || c > 1)
+      return false;
+    const int bit = v[0] - '0';
+    if (bit < 0 || bit >= kRotBits || bit == 2)
+      return false;
+    op.slot = (uint8_t) bit;
+    const std::string sec = v.substr(c + 1);
+    if (sec == "-1") {
+      op.value = -1;
+      return (kRotRounds & (1u << bit)) != 0;
+    }
+    if (sec.empty() || sec.size() > 4 || sec.find_first_not_of("0123456789") != std::string::npos)
+      return false;
+    op.value = read_int(sec);
+    if (op.value > 0)
+      op.value = rot_time_seconds(rot_time_byte(op.value));
+    return true;
   }
   if (k == "idlesoon") {
     op.kind = SetKind::IDLE_SOON;

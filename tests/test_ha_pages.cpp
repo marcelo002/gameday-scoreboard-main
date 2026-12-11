@@ -226,11 +226,16 @@ void test_rotation() {
   HCHECK(idle_pick(tl, both, true, false, 0, 120, 0, 20, kRotDefault, false).app == Display::GAMEDAY);
   // Rotating: weather, then tiles, then the clock
   const uint8_t pages = kRotWeather | kRotTiles | kRotClock;
-  auto rot = [&](int64_t now, bool tiles) { return idle_pick(r, both, true, false, now, 120, 0, 20, pages, tiles); };
+  RotTurn turn;
+  auto rot = [&](int64_t now, bool tiles) {
+    return idle_pick(r, both, true, false, now, 120, 0, 20, pages, tiles, false, false, &turn);
+  };
   HCHECK(rot(0, true).app == Display::WEATHER);
   HCHECK(rot(120, true).view == IdleView::TILES && rot(120, true).app == Display::GAMEDAY);
   HCHECK(rot(240, true).view == IdleView::CLOCK);
   // No tiles: skips its turn
+  turn = RotTurn{};
+  HCHECK(rot(0, false).app == Display::WEATHER);
   HCHECK(rot(120, false).view == IdleView::CLOCK && rot(240, false).app == Display::WEATHER);
   HCHECK(idle_rot_pages(idle_rot_byte(kRotTiles)) == kRotTiles);
   HCHECK(idle_shows_app(tl) && idle_choice(tl, false).view == IdleView::APP);

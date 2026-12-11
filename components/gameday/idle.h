@@ -80,6 +80,46 @@ inline int team_page_seconds(uint8_t saved) {
   return saved < kTeamPageMin ? kTeamPageMin : saved > kTeamPageMax ? kTeamPageMax : saved;
 }
 
+// Rotating's time per page, by kRot* bit index.
+constexpr int kRotSlots = 16;  // saved bytes, spares for new pages
+constexpr int kRotBits = 9;    // weather to calendar
+constexpr uint8_t kRotTimeDefault = 0;
+constexpr uint8_t kRotTimeRound = 255;  // each of its screens once
+constexpr int kRotTimeStep = 5;         // seconds per saved step
+constexpr int kRotTimeMin = 10;
+constexpr int kRotTimeMax = 600;
+// Pages with screens of their own: weather, flights, calendar.
+constexpr uint16_t kRotRounds = kRotWeather | kRotFlights | kRotCalendar;
+// Seconds to a saved byte: 0 default, -1 one round.
+inline uint8_t rot_time_byte(int seconds) {
+  if (seconds < 0)
+    return kRotTimeRound;
+  if (seconds == 0)
+    return kRotTimeDefault;
+  if (seconds < kRotTimeMin)
+    seconds = kRotTimeMin;
+  if (seconds > kRotTimeMax)
+    seconds = kRotTimeMax;
+  return (uint8_t) (seconds / kRotTimeStep);
+}
+// The device page's value: seconds, 0 default, -1 one round.
+inline int rot_time_seconds(uint8_t saved) {
+  if (saved == kRotTimeRound)
+    return -1;
+  if (saved == kRotTimeDefault || saved * kRotTimeStep > kRotTimeMax)
+    return 0;
+  return saved * kRotTimeStep < kRotTimeMin ? kRotTimeMin : saved * kRotTimeStep;
+}
+// A page's turn; round_s 0 when unknown.
+inline int rot_turn_seconds(int bit, uint8_t saved, int turn_s, int round_s) {
+  const int s = rot_time_seconds(saved);
+  if (s > 0)
+    return s;
+  if (s < 0 && (kRotRounds & (1u << bit)) && round_s > 0)
+    return round_s;
+  return turn_s;
+}
+
 // Next game back before kickoff; saved 0 default, 255 never.
 constexpr int kIdleSoonDefault = 60;
 constexpr int kIdleSoonMax = 240;

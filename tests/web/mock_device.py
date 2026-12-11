@@ -426,6 +426,8 @@ INITIAL = {
     # idle_view is "", "clock", "scores", "today" or "logo" (idle.h)
     "idle": 0, "idledim": 0, "night": False, "nightstart": "22:00", "nightend": "07:00", "nightbri": 20,
     "nightdark": False, "idleturn": 2, "idlesoon": 60, "idleteam": 20, "idlepages": 7,
+    # Rotating time per page by idlepages bit: 0 default, -1 one round
+    "pagetimes": [0] * LIMITS["kRotBits"], "rotcycle": 300,
     "ha": {"tiles": 0, "timers": 0, "messages": 0, "agenda": -1},
     "idle_view": "", "night_now": False, "dark": False,
     # split 0-8 (split.h); state_doc() derives split_at, split_now
@@ -1159,6 +1161,19 @@ def apply_set(kv):
         elif k == "idlepages":
             if 1 <= atoi(v) <= 511:
                 STATE["idlepages"] = atoi(v)
+        elif k == "pagetime":
+            m = re.fullmatch(r"([0-9]):(-1|[0-9]{1,4})", v, re.ASCII)
+            bit = int(m.group(1)) if m else -1
+            sec = int(m.group(2)) if m else 0
+            if 0 <= bit < LIMITS["kRotBits"] and bit != 2:
+                if sec == -1:
+                    if bit in (0, 1, 8):
+                        STATE["pagetimes"][bit] = -1
+                elif sec == 0:
+                    STATE["pagetimes"][bit] = 0
+                else:
+                    sec = min(LIMITS["kRotTimeMax"], max(LIMITS["kRotTimeMin"], sec))
+                    STATE["pagetimes"][bit] = sec // LIMITS["kRotTimeStep"] * LIMITS["kRotTimeStep"]
         elif k in MARKET_KEYS:
             markets_set(k, v)
         elif k in FLIGHT_SET_KEYS:
@@ -1202,6 +1217,7 @@ def selftest():
         start["team"] = to_team(start["team"])
         start["favs"] = [to_team(r) for r in start["favs"]]
         start["splitteam"] = to_team(start.get("splitteam", ""))
+        start["pagetimes"] = list(start["pagetimes"])
         start["displays"] = [display_doc(d) for d in start.get("displays", [0])]
         # board false: nothing to follow; final true: game ended
         if start.get("visit"):

@@ -19,14 +19,26 @@ struct IdlePick {
   Display app{Display::GAMEDAY};
   int team{-1};                // index into the shown teams, -1 none
   IdleView view{IdleView::APP};  // CLOCK, SCORES or LOGO for those turns
+  int cycle{0};                // Rotating's full cycle now, seconds
 };
 
-// Rotating: each picked page turn_s, each team team_s.
+// Rotating's page up and since when.
+struct RotTurn {
+  int8_t bit{-1};  // kRot* bit index, -1 none yet
+  int64_t start{0};
+  int32_t len{0};  // fixed when the turn starts
+};
+
+// Turn order, as kRot* bit indexes.
+constexpr uint8_t kRotOrder[kRotBits] = {0, 1, 7, 2, 8, 6, 3, 4, 5};
+
+// Rotating: each page its secs[bit] (turn_s if none), each team team_s.
+// A page with nothing to show is skipped at its turn.
 // tiles: Home Assistant's tiles have one set.
 // launches: a launch to show. calendar: today's events sent.
 inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty, int64_t now, int turn_s, int teams,
                           int team_s, uint16_t pages = kRotDefault, bool tiles = false, bool launches = false,
-                          bool calendar = false) {
+                          bool calendar = false, RotTurn *turn = nullptr, const int *secs = nullptr) {
   IdlePick p;
   if (!idle_shows_app(show))
     return p;
@@ -54,63 +66,80 @@ inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty,
     p.app = idle_app_pick(show, mask, home, sky_empty, (uint32_t) (t / turn_s));
     return p;
   }
-  const bool weather = home && (pages & kRotWeather) && display_has(mask, (int) Display::WEATHER);
-  const bool flights = home && (pages & kRotFlights) && display_has(mask, (int) Display::FLIGHTS);
-  const bool rockets = launches && (pages & kRotLaunches) && display_has(mask, (int) Display::LAUNCHES);
-  if (!(pages & kRotTeams))
+  if (!(pages & kRotTeams) || teams < 0)
     teams = 0;
-  // Turns: weather, flights, launches, teams, calendar, tiles, clock, scores, logo.
-  const IdleView kViews[5] = {IdleView::CALENDAR, IdleView::TILES, IdleView::CLOCK, IdleView::SCORES, IdleView::LOGO};
-  const uint16_t kBits[5] = {kRotCalendar, kRotTiles, kRotClock, kRotScores, kRotLogo};
   if (!tiles)
     pages = (uint16_t) (pages & ~kRotTiles);
   if (!calendar)
     pages = (uint16_t) (pages & ~kRotCalendar);
-  int64_t total = (weather ? turn_s : 0) + (flights ? turn_s : 0) + (rockets ? turn_s : 0) +
-                  (int64_t) (teams > 0 ? teams : 0) * team_s;
-  for (uint16_t b : kBits)
-    if (pages & b)
-      total += turn_s;
-  if (total == 0)
-    return p;
-  int64_t at = t % total;
-  if (weather) {
-    if (at < turn_s) {
+  const bool weather = home && display_has(mask, (int) Display::WEATHER);
+  const bool flights = home && !sky_empty && display_has(mask, (int) Display::FLIGHTS);
+  if (!weather)
+    pages = (uint16_t) (pages & ~kRotWeather);
+  if (!flights)
+    pages = (uint16_t) (pages & ~kRotFlights);
+  if (!launches || !display_has(mask, (int) Display::LAUNCHES))
+    pages = (uint16_t) (pages & ~kRotLaunches);
+  if (teams == 0)
+    pages = (uint16_t) (pages & ~kRotTeams);
+  int len[kRotBits];
+  for (int b = 0; b < kRotBits; b++) {
+    len[b] = secs != nullptr && secs[b] > 0 ? secs[b] : turn_s;
+    if (pages & (1u << b))
+      p.cycle += b == 2 ? teams * team_s : len[b];
+  }
+  len[2] = teams * team_s;
+  RotTurn fresh;
+  RotTurn &r = turn != nullptr ? *turn : fresh;
+  const bool keep = r.bit >= 0 && (pages & (1u << r.bit)) && t >= r.start && t - r.start < r.len;
+  if (!keep) {
+    int at = -1;
+    for (int i = 0; i < kRotBits; i++)
+      if (kRotOrder[i] == r.bit)
+        at = i;
+    r.bit = -1;
+    for (int k = 1; k <= kRotBits; k++) {
+      const int b = kRotOrder[(at + k + kRotBits) % kRotBits];
+      if (pages & (1u << b)) {
+        r.bit = (int8_t) b;
+        r.start = t;
+        r.len = len[b];
+        break;
+      }
+    }
+  }
+  switch (r.bit) {
+    case 0:
       p.app = Display::WEATHER;
-      return p;
-    }
-    at -= turn_s;
-  }
-  if (flights) {
-    if (at < turn_s) {
-      // No planes nearby: Weather's turn.
-      p.app = sky_empty && weather ? Display::WEATHER : Display::FLIGHTS;
-      return p;
-    }
-    at -= turn_s;
-  }
-  if (rockets) {
-    if (at < turn_s) {
+      break;
+    case 1:
+      p.app = Display::FLIGHTS;
+      break;
+    case 7:
       p.app = Display::LAUNCHES;
-      return p;
+      break;
+    case 2: {
+      const int i = (int) ((t - r.start) / team_s);
+      p.team = i < teams ? i : teams - 1;
+      break;
     }
-    at -= turn_s;
-  }
-  if (teams > 0) {
-    if (at < (int64_t) teams * team_s) {
-      p.team = (int) (at / team_s);
-      return p;
-    }
-    at -= (int64_t) teams * team_s;
-  }
-  for (int i = 0; i < 5; i++) {
-    if (!(pages & kBits[i]))
-      continue;
-    if (at < turn_s) {
-      p.view = kViews[i];
-      return p;
-    }
-    at -= turn_s;
+    case 8:
+      p.view = IdleView::CALENDAR;
+      break;
+    case 6:
+      p.view = IdleView::TILES;
+      break;
+    case 3:
+      p.view = IdleView::CLOCK;
+      break;
+    case 4:
+      p.view = IdleView::SCORES;
+      break;
+    case 5:
+      p.view = IdleView::LOGO;
+      break;
+    default:
+      break;
   }
   return p;
 }

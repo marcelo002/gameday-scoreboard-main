@@ -407,6 +407,9 @@ void GamedayComponent::setup() {
     this->prefs9_ = Prefs9{};  // every alert on, every game, other games' big plays switch
   if (this->prefs9_.stay != ::espn::clamp_watch_stay_seconds(this->prefs9_.stay * 10) / 10)
     this->prefs9_.stay = 0;
+  this->rot_times_pref_ = global_preferences->make_preference<RotTimes>(fnv1_hash("gameday_turns_v1"));
+  if (!this->rot_times_pref_.load(&this->rot_times_))
+    this->rot_times_ = RotTimes{};  // every page on Default
   this->pref6_ = global_preferences->make_preference<Prefs6>(fnv1_hash("gameday_prefs6_v1"));
   if (!this->pref6_.load(&this->prefs6_) || this->prefs6_.auto_update > 1)
     this->prefs6_ = Prefs6{};
@@ -2552,7 +2555,9 @@ bool GamedayComponent::cal_ready_() const {
 int GamedayComponent::cal_page_() const {
   const int64_t now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   const int n = (int) ::espn::cal_pages(this->cal_, this->cal_minute_(), this->board_h_()).size();
-  return n > 1 ? (int) ((now / ::espn::kCalPageSeconds) % n) : 0;
+  // In Rotating, from the first page on
+  const int64_t from = this->rot_turn_.bit == 8 && now >= this->rot_turn_.start ? this->rot_turn_.start : 0;
+  return n > 1 ? (int) (((now - from) / ::espn::kCalPageSeconds) % n) : 0;
 }
 
 bool GamedayComponent::cal_fields_(UpdateFields &f) {
@@ -2721,6 +2726,27 @@ void GamedayComponent::set_idle_team(int seconds) {
   this->idle_prefs_.team_s = b;
   this->save_idle_prefs_();
   this->idle_changed_(false);
+}
+
+void GamedayComponent::set_page_time(int bit, int seconds) {
+  if (bit < 0 || bit >= ::espn::kRotBits)
+    return;
+  const uint8_t b = ::espn::rot_time_byte(seconds);
+  if (b == this->rot_times_.s[bit])
+    return;
+  this->rot_times_.s[bit] = b;
+  this->rot_times_pref_.save(&this->rot_times_);
+  this->idle_changed_(false);
+}
+
+// One round of a page's own screens; 0 unknown.
+int GamedayComponent::rot_round_(int bit) const {
+  const int64_t now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+  if (bit == 8)
+    return (int) ::espn::cal_pages(this->cal_, this->cal_minute_(), this->board_h_()).size() * ::espn::kCalPageSeconds;
+  const ::espn::Display d = bit == 0 ? ::espn::Display::WEATHER : ::espn::Display::FLIGHTS;
+  const ::espn::App *a = ::espn::app_slots().get(d);
+  return a != nullptr ? (int) a->round_s(now) : 0;
 }
 
 void GamedayComponent::set_idle_soon(int minutes) {
@@ -3120,6 +3146,9 @@ bool GamedayComponent::idle_update_() {
   ::espn::Display pick = ::espn::Display::GAMEDAY;
   ::espn::AppSlots &slots = ::espn::app_slots();
   int team = -1, page = 0, pages = 0;
+  // Rotating starts over from its first page.
+  if (s.view != ::espn::IdleView::APP || in.show != (uint8_t) ::espn::IdleShow::ROTATE)
+    this->rot_turn_ = ::espn::RotTurn{};
   if (s.view == ::espn::IdleView::APP) {
     int32_t lat = 0, lon = 0;
     const bool home = ::espn::app_home(slots, lat, lon);
@@ -3128,11 +3157,18 @@ bool GamedayComponent::idle_update_() {
     const bool empty = fa != nullptr && fa->idle_skip(now);
     const ::espn::App *la = slots.get(::espn::Display::LAUNCHES);
     const std::vector<int> teams = this->summary_teams_(now);
+    const int turn_s = 60 * ::espn::idle_turn_minutes(this->idle_prefs_.turn);
+    int secs[::espn::kRotBits];
+    for (int b = 0; b < ::espn::kRotBits; b++) {
+      const uint8_t t = this->rot_times_.s[b];
+      secs[b] = ::espn::rot_turn_seconds(b, t, turn_s, t == ::espn::kRotTimeRound ? this->rot_round_(b) : 0);
+    }
     const ::espn::IdlePick p =
-        ::espn::idle_pick(in.show, slots.mask(), home, empty, now, 60 * ::espn::idle_turn_minutes(this->idle_prefs_.turn),
-                          (int) teams.size(), ::espn::team_page_seconds(this->idle_prefs_.team_s),
+        ::espn::idle_pick(in.show, slots.mask(), home, empty, now, turn_s, (int) teams.size(),
+                          ::espn::team_page_seconds(this->idle_prefs_.team_s),
                           ::espn::idle_rot_pages(this->prefs9_.rot_pages, this->prefs9_.rot_hi), this->ha_tiles_ready_(),
-                          la != nullptr && !la->idle_skip(now), this->cal_ready_());
+                          la != nullptr && !la->idle_skip(now), this->cal_ready_(), &this->rot_turn_, secs);
+    this->rot_cycle_ = p.cycle;
     pick = p.app;
     if (p.team >= 0 && p.team < (int) teams.size()) {
       team = teams[p.team];
@@ -8302,6 +8338,10 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["idlesoon"] = ::espn::idle_soon_minutes(this->idle_prefs_.soon);
   doc["idleteam"] = ::espn::team_page_seconds(this->idle_prefs_.team_s);
   doc["idlepages"] = ::espn::idle_rot_pages(this->prefs9_.rot_pages, this->prefs9_.rot_hi);
+  JsonArray pt = doc["pagetimes"].to<JsonArray>();
+  for (int b = 0; b < ::espn::kRotBits; b++)
+    pt.add(::espn::rot_time_seconds(this->rot_times_.s[b]));
+  doc["rotcycle"] = this->rot_cycle_;
   JsonObject ha = doc["ha"].to<JsonObject>();
   ha["tiles"] = this->ha_.tile_count();
   ha["agenda"] = this->cal_ready_() ? (int) this->cal_.events.size() : -1;
@@ -9099,6 +9139,9 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
         break;
       case ::espn::SetKind::IDLE_PAGES:
         this->set_idle_pages(op.value);
+        break;
+      case ::espn::SetKind::PAGE_TIME:
+        this->set_page_time(op.slot, op.value);
         break;
       case ::espn::SetKind::BET:
         this->set_bet_(op.slot, op.bet);
