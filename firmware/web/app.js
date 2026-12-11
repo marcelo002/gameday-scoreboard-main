@@ -181,6 +181,7 @@
             <label><span id="followName">Follow this game</span><small id="followLg"></small></label>
             <button class="sw" data-set="follow" aria-label="Follow this game"></button>
           </div>
+          <div id="haAlerts" hidden><p class="hint">Home Assistant alerts in the ticker. Each stays until Home Assistant clears it.</p><div id="haAlertList"></div></div>
         </div>
         <div class="qcol">
           <div id="idleCtls" hidden>
@@ -1169,6 +1170,26 @@
     const input = $("#" + key);
     input.onchange = () => { if (/^\d\d:\d\d$/.test(input.value)) setGD({ [key]: input.value }); };
   });
+  // Home Assistant's alerts, each with a Clear button
+  const renderAlerts = () => {
+    const list = (S && S.ha && S.ha.alerts) || [];
+    $("#haAlerts").hidden = !list.length;
+    const box = $("#haAlertList");
+    const key = JSON.stringify(list);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.innerHTML = "";
+    for (const a of list) {
+      const row = el("div", "ctl");
+      const label = el("label", "", a.text || a.name);
+      label.style.color = "#" + (Number(a.color) || 0xffffff).toString(16).padStart(6, "0");
+      const b = el("button", "btn", "Clear");
+      b.setAttribute("aria-label", "Clear " + (a.text || a.name));
+      b.onclick = () => setGD({ alertclear: a.name });
+      row.append(label, b);
+      box.appendChild(row);
+    }
+  };
   const renderIdle = () => {
     // Firmware from before the setting leaves idle out.
     $("#idleCtls").hidden = $("#nightCtls").hidden = !S || S.idle === undefined;
@@ -3531,6 +3552,7 @@
     renderSplit();
     renderShowing();
     renderIdle();
+    renderAlerts();
     renderPanels();
     renderTime();
     if (S && S.name) {

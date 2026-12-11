@@ -91,12 +91,12 @@ Game Status changes when a game starts, when someone scores and when it ends, no
 
 If you want room lighting to celebrate with the score, the separate [gameday-matrix](https://github.com/bharvey88/gameday-matrix) project does the same game tracking through a Home Assistant blueprint, using the same splash rules.
 
-## Messages, timers, tiles and calendar
+## Messages, alerts, timers, tiles and calendar
 
 :::note[Coming in the next release]
-Home Assistant can put things on the panel too: a message from an automation, a timer counting down, a page of values like the temperature inside, and today's calendar. They come through **actions** the panel adds to Home Assistant. In **Settings → Automations & scenes**, or under **Developer tools → Actions**, they're listed as `esphome.` and the panel's name, like `esphome.gameday_2f6a70_show_message`.
+Home Assistant can put things on the panel too: a message from an automation, an alert that stays in the ticker, a timer counting down, a page of values like the temperature inside, and today's calendar. They come through **actions** the panel adds to Home Assistant. In **Settings → Automations & scenes**, or under **Developer tools → Actions**, they're listed as `esphome.` and the panel's name, like `esphome.gameday_2f6a70_show_message`.
 
-Nothing from Home Assistant shows during the [night hours](/using/brightness-and-clock/#night-hours): a message that comes in then is dropped, and a timer runs on without lighting the panel.
+Nothing from Home Assistant shows during the [night hours](/using/brightness-and-clock/#night-hours): a message that comes in then is dropped, a timer runs on without lighting the panel, and alerts wait for the morning.
 
 ### Messages
 
@@ -122,6 +122,39 @@ actions:
       icon: door
       color: orange
       seconds: 15
+```
+
+### Alerts
+
+An alert stays in the ticker until Home Assistant takes it down, for things that stay true until someone deals with them: a package out front, the washer done, the garage door open.
+
+| Action | What it does |
+| --- | --- |
+| `set_alert` | Puts up an alert: a `name` to clear it by (like `package`), a `message` (up to 32 characters), an `icon` (package, washer, garage, battery, ac, door, bell, warning, trash, mail, car, home, check, info, timer, water or none) and a `color`, as for messages. The same name again changes that alert. |
+| `clear_alert` | Takes the alert with that `name` down, or every alert with an empty name. |
+
+- Each alert leads the ticker in its color, with its small icon in front, like **Package out front**, on the game board and on every page with a ticker. Two or more go newest first.
+- While one or more is up, a small dot in the newest alert's color sits at the right end of the ticker, and the ticker stops just short of it.
+- During play in a game you follow, the ticker keeps the game and only the dot shows. The alert's words come back at a break, between periods, at halftime and before and after the game.
+- Up to four can be up at once; a fifth takes the place of the oldest.
+- Alerts don't show during the night hours, and come back after them if they're still up.
+- The [device page](/using/device-page/#home-assistant-alerts) lists them, each with a **Clear** button.
+- The panel keeps alerts until it restarts.
+
+The blueprint keeps an alert up while an entity is on, like an `input_boolean` for a package or a garage door sensor, and takes it down when the entity turns off. It sends it again when Home Assistant starts and every 15 minutes, so a panel that restarted gets it back. It can also show a message once when the entity turns on.
+
+[![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FApolloAutomation%2Fgameday-scoreboard-main%2Fblob%2Fmain%2Fdocs%2Fwiki%2Fpublic%2Fblueprints%2Fpanel-alert.yaml)
+
+For an alert with no entity to follow, call the actions from your own automation, like this one for a washer that's done, taken down when the washer starts again:
+
+```yaml
+actions:
+  - action: esphome.gameday_2f6a70_set_alert
+    data:
+      name: washer
+      message: Washer done
+      icon: washer
+      color: cyan
 ```
 
 ### Timers

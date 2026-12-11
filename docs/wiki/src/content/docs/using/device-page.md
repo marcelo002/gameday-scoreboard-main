@@ -54,6 +54,12 @@ A **Follow this game** switch shows in the Quick settings card under the board w
 
 While the panel follows a game it doesn't switch to big plays in other games, or check those games at all, except for the second area's **Rotating live games**, which keeps checking and shows big plays there. When the board is on another game's big play for a moment, the switch still shows, and the line under it says so: turning it on takes the panel straight back to the game it was showing and follows that one, not the other game. If that game has ended in the meantime, the switch doesn't show, since there's nothing left to follow. See [Big plays in other games](/using/modes/#big-plays-in-other-games).
 
+## Home Assistant alerts
+
+:::note[Coming in the next release]
+While Home Assistant has alerts up in the ticker, the Quick settings card lists them in their colors, each with a **Clear** button that takes it off the panel. Home Assistant puts it back the next time its automation sends it. See [Home Assistant](/using/home-assistant/#alerts).
+:::
+
 ## Up next
 
 In My team, the **Up next** list shows the next three games after the one on the board, with the opponent, the day and time (in your browser's time) and the TV channel. It appears for football and soccer teams, and for minor league baseball, AHL and ECHL teams. MLB, NBA, WNBA, men's college basketball and NHL season schedules are too large for the panel to read, so those teams have no Up next list.

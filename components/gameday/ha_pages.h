@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "apps.h"
+#include "panel_text.h"
 
 namespace espn {
 
@@ -55,6 +56,27 @@ struct HaTile {
   bool set{false};
 };
 
+// Stays in the ticker until cleared.
+struct HaAlert {
+  std::string name;  // Home Assistant's key, like "package"
+  std::string text;
+  uint32_t color{0xFFFFFF};
+  uint8_t icon{0};  // 0 none, else kHaAlertIcons index + 1
+};
+constexpr size_t kHaAlerts = 4;
+constexpr size_t kHaAlertNameMax = 24;
+constexpr size_t kHaAlertTextMax = 32;
+// Ticker glyphs from U+E000 (fonts/panel-icons-*.bdf)
+constexpr uint32_t kHaGlyphBase = 0xE000;
+constexpr const char *kHaAlertIcons[] = {"package", "washer", "garage", "battery", "ac",    "door",
+                                         "bell",    "warning", "trash", "mail",    "car",   "home",
+                                         "check",   "info",    "timer", "water"};
+constexpr size_t kHaAlertIconCount = sizeof(kHaAlertIcons) / sizeof(kHaAlertIcons[0]);
+// By name; 0 for none or unknown.
+uint8_t ha_alert_icon(const std::string &name);
+// The icon's glyph as UTF-8; "" for 0.
+std::string ha_alert_glyph(uint8_t icon);
+
 // What covers the panel now.
 enum class HaCover : uint8_t { NONE = 0, MESSAGE, TIMER };
 
@@ -85,7 +107,14 @@ class HaPages {
   int tile_count() const;
   const HaTile *tiles() const { return this->tiles_; }
 
+  // Same name updates it; a fifth drops the oldest.
+  bool set_alert(HaAlert a);
+  // "" clears them all; true on a change.
+  bool clear_alert(const std::string &name);
+  const std::vector<HaAlert> &alerts() const { return this->alerts_; }
+
  private:
+  std::vector<HaAlert> alerts_;
   std::vector<HaMessage> queue_;
   uint32_t shown_ms_{0};
   std::vector<HaTimer> timers_;
@@ -107,6 +136,18 @@ int64_t ha_left(const HaTimer &t, int64_t now);
 std::vector<std::string> ha_wrap(const std::string &text, size_t chars);
 // The ticker's line for a busy board.
 std::string ha_ticker_text(const HaPages &p, int64_t now, uint32_t &color);
+
+// The dot: a gap, 3 square, a free column.
+constexpr int kAlertDotPx = 3, kAlertDotGap = 1, kAlertDotRoom = 5;
+// Its rows centered in the ticker's.
+inline int alert_dot_dy(int rows) { return (rows - kAlertDotPx) / 2; }
+
+// Alerts for the ticker, newest first, each its color.
+std::string ha_alert_lead(const std::vector<HaAlert> &alerts, std::vector<esphome::gameday::TickerSpan> &spans);
+// Words in the ticker: not while play runs.
+inline bool ha_alert_words(bool shown, const std::string &game_state, const std::string &status_name) {
+  return shown && !(game_state == "IN" && status_name == "STATUS_IN_PROGRESS");
+}
 
 void ha_message_frame(const HaMessage &m, int w, int h, AppFrame &f);
 void ha_timer_frame(const std::vector<HaTimer> &timers, int64_t now, int w, int h, AppFrame &f);

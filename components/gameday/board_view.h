@@ -13,6 +13,7 @@
 #include "apps.h"
 #include "board_layout.h"
 #include "field.h"
+#include "panel_text.h"
 #include "ticker_seam.h"
 
 namespace esphome::gameday {
@@ -46,6 +47,7 @@ struct BoardView {
   lv_obj_t *count{nullptr};
   lv_obj_t *outs{nullptr};
   lv_obj_t *ticker{nullptr};
+  lv_obj_t *dot{nullptr};  // an alert waits: at the ticker's end
   lv_obj_t *msg{nullptr};
   lv_obj_t *clock_time{nullptr};
   lv_obj_t *clock_sub{nullptr};
@@ -132,6 +134,8 @@ void board_build(BoardView &v);
 bool ticker_colors_on();
 // A warning leading the main board's ticker; "" none
 void board_ticker_lead(const std::string &text, uint32_t rgb);
+// Home Assistant's alerts first; dot 0 hides it
+void board_ticker_alerts(const std::string &text, const std::vector<TickerSpan> &spans, uint32_t dot);
 
 // h: the board's; splash_h the screen's, a 2x2's all four
 void board_layout(BoardView &v, int w, int h, int splash_h, Sizes sizes);

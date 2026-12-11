@@ -453,6 +453,75 @@ bool HaPages::timer_tick(int64_t now) {
   return changed;
 }
 
+uint8_t ha_alert_icon(const std::string &name) {
+  std::string n;
+  for (char c : name)
+    n += (char) tolower((unsigned char) c);
+  for (size_t i = 0; i < kHaAlertIconCount; i++)
+    if (n == kHaAlertIcons[i])
+      return (uint8_t) (i + 1);
+  return 0;
+}
+
+std::string ha_alert_glyph(uint8_t icon) {
+  if (icon == 0 || icon > kHaAlertIconCount)
+    return "";
+  const uint32_t cp = kHaGlyphBase + icon - 1;
+  std::string out;
+  out += (char) (0xE0 | (cp >> 12));
+  out += (char) (0x80 | ((cp >> 6) & 0x3F));
+  out += (char) (0x80 | (cp & 0x3F));
+  return out;
+}
+
+bool HaPages::set_alert(HaAlert a) {
+  a.name = uhead(a.name, kHaAlertNameMax);
+  a.text = uhead(a.text, kHaAlertTextMax);
+  if (a.name.empty() || (a.text.empty() && a.icon == 0))
+    return false;
+  for (HaAlert &cur : this->alerts_) {
+    if (cur.name != a.name)
+      continue;
+    const bool same = cur.text == a.text && cur.color == a.color && cur.icon == a.icon;
+    cur = std::move(a);
+    return !same;
+  }
+  if (this->alerts_.size() >= kHaAlerts)
+    this->alerts_.erase(this->alerts_.begin());
+  this->alerts_.push_back(std::move(a));
+  return true;
+}
+
+bool HaPages::clear_alert(const std::string &name) {
+  const size_t before = this->alerts_.size();
+  if (name.empty())
+    this->alerts_.clear();
+  else
+    this->alerts_.erase(std::remove_if(this->alerts_.begin(), this->alerts_.end(),
+                                       [&name](const HaAlert &a) { return a.name == name; }),
+                        this->alerts_.end());
+  return this->alerts_.size() != before;
+}
+
+std::string ha_alert_lead(const std::vector<HaAlert> &alerts, std::vector<esphome::gameday::TickerSpan> &spans) {
+  std::string out;
+  for (size_t i = alerts.size(); i-- > 0;) {
+    const HaAlert &a = alerts[i];
+    const std::string glyph = ha_alert_glyph(a.icon);
+    std::string one = glyph;
+    if (!glyph.empty() && !a.text.empty())
+      one += ' ';
+    one += a.text;
+    if (one.empty())
+      continue;
+    if (!out.empty())
+      out += " | ";
+    out += one;
+    spans.push_back({one, a.color});
+  }
+  return out;
+}
+
 bool HaPages::set_tile(int slot, HaTile t) {
   if (slot < 1 || slot > kHaTiles)
     return false;

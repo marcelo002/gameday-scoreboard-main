@@ -102,6 +102,29 @@ void board_ticker_lead(const std::string &text, uint32_t rgb) {
 }
 
 namespace {
+std::string alert_text;
+std::vector<TickerSpan> alert_spans;
+uint32_t alert_dot = 0;
+int ticker_base_w = 0;  // before the dot's room
+}  // namespace
+
+void board_ticker_alerts(const std::string &text, const std::vector<TickerSpan> &spans, uint32_t dot) {
+  alert_text = text;
+  alert_spans = spans;
+  alert_dot = dot;
+}
+
+namespace {
+// The board ticker's width, short of a dot
+void fit_ticker(lv_obj_t *t, int w) {
+  ticker_base_w = w;
+  const int x = alert_dot != 0 && w > ::espn::kAlertDotRoom ? w - ::espn::kAlertDotRoom : w;
+  if (t != nullptr && lv_obj_get_style_width(t, LV_PART_MAIN) != x)
+    lv_obj_set_width(t, x);
+}
+}  // namespace
+
+namespace {
 
 std::string ticker_line(const UpdateFields &f) {
   const std::string line = panel_text(f.status_text);
@@ -821,7 +844,10 @@ void board_layout(BoardView &v, int w, int h, int splash_h, Sizes sizes) {
   put_pos(v.clock_ampm, 0, c.ampm_y);
   if (!c.ampm)
     show(v.clock_ampm, false);
-  put_width(v.ticker, w);
+  if (&v == page_view)
+    fit_ticker(v.ticker, w);
+  else
+    put_width(v.ticker, w);
   for (int i = 0; i < 2; i++) {
     put_pos(v.logo[i], g.logo_x[i], g.logo_y);
     put_pos(v.badge[i], g.logo_x[i], g.logo_y);
@@ -919,6 +945,33 @@ bool splash_scene(BoardView &v, const UpdateFields &f) {
 
 }  // namespace
 
+// The alert dot, beside the ticker's end
+static void put_dot(BoardView &v, lv_obj_t *host) {
+  if (v.ticker == nullptr || host == nullptr)
+    return;
+  if (v.dot == nullptr) {
+    if (alert_dot == 0)
+      return;
+    v.dot = plain_bar(host, alert_dot);
+    lv_obj_set_size(v.dot, ::espn::kAlertDotPx, ::espn::kAlertDotPx);
+  }
+  if (lv_obj_get_parent(v.dot) != host)
+    lv_obj_set_parent(v.dot, host);
+  const int base = ticker_base_w > 0 ? ticker_base_w : v.w;
+  fit_ticker(v.ticker, base);
+  if (alert_dot == 0) {
+    show(v.dot, false);
+    return;
+  }
+  put_bg(v.dot, alert_dot);
+  const lv_font_t *tf = lv_obj_get_style_text_font(v.ticker, LV_PART_MAIN);
+  const int rows = tf != nullptr ? (int) lv_font_get_line_height(tf) : 8;
+  const int y = (int) lv_obj_get_style_y(v.ticker, LV_PART_MAIN) + ::espn::alert_dot_dy(rows);
+  put_pos(v.dot, base - ::espn::kAlertDotRoom + ::espn::kAlertDotGap, y);
+  show(v.dot, true);
+  lv_obj_move_foreground(v.dot);
+}
+
 DrawResult board_draw(BoardView &v, const UpdateFields &f, image::Image *team_logo, image::Image *opp_logo) {
   DrawResult r;
   const int W = v.w;
@@ -933,6 +986,9 @@ DrawResult board_draw(BoardView &v, const UpdateFields &f, image::Image *team_lo
     const std::string lead = panel_text(lead_text);
     status = (ticker_colors ? ticker_markup(lead, {{lead, lead_rgb}}) : lead) + (status.empty() ? "" : " | ") + status;
   }
+  // Home Assistant's alerts lead it all
+  if (&v == page_view && !alert_text.empty())
+    status = (ticker_colors ? ticker_markup(alert_text, alert_spans) : alert_text) + (status.empty() ? "" : " | ") + status;
   const std::string clock_text = panel_text(f.clock_text);
   const std::string down = panel_text(f.down_distance);
   const std::string rec[2] = {panel_text(f.team_record), panel_text(f.opponent_record)};
@@ -1072,6 +1128,8 @@ DrawResult board_draw(BoardView &v, const UpdateFields &f, image::Image *team_lo
   }
   if (v.ticker != nullptr && host != nullptr && lv_obj_get_parent(v.ticker) != host)
     lv_obj_set_parent(v.ticker, host);
+  if (&v == page_view)
+    put_dot(v, host);
   const bool card_date = clock_card_date(W, !next_line.empty());
   if (f.clock) {
     show(v.msg, false);
@@ -1314,8 +1372,8 @@ namespace {
 void board_ticker_fit(const AreaView &a) {
   BoardView *bv = board_view();
   const int w = a.paged && a.seam.on && !a.pages.empty() ? a.seam.board_w : a.seam.main_w;
-  if (bv != nullptr && bv->ticker != nullptr && w > 0 && lv_obj_get_style_width(bv->ticker, LV_PART_MAIN) != w)
-    lv_obj_set_width(bv->ticker, w);
+  if (bv != nullptr && bv->ticker != nullptr && w > 0)
+    fit_ticker(bv->ticker, w);
 }
 
 // The current page, after its tag or dots

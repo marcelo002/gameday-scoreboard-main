@@ -420,6 +420,7 @@ void apply(Settings &s, const SetOp &op) {
     case SetKind::IDLE_TEAM: s.idleteam = op.value; break;
     case SetKind::IDLE_PAGES: s.idlepages = op.value; break;
     case SetKind::PAGE_TIME: s.pagetimes[op.slot] = op.value; break;
+    case SetKind::ALERT_CLEAR: break;  // Home Assistant's, not a setting
   }
 }
 
@@ -608,6 +609,10 @@ void test_fixture_cases() {
 void test_parse_set() {
   SetOp op;
   SCHECK(!parse_set("bogus", "1", op, kFavMax), "unknown key");
+  SCHECK(parse_set("alertclear", "package", op, kFavMax) && op.kind == SetKind::ALERT_CLEAR && op.name == "package",
+         "alertclear names an alert");
+  SCHECK(!parse_set("alertclear", "", op, kFavMax), "alertclear needs a name");
+  SCHECK(!parse_set("alertclear", std::string(65, 'a'), op, kFavMax), "alertclear refuses a long name");
   SCHECK(!parse_set("fav5", "nfl:6", op, kFavMax), "fav5 is not a remote slot");
   SCHECK(!parse_set("fav0", "nfl:6", op, kFavMax), "fav0 is not a remote slot");
   SCHECK(parse_set("fav4", "nfl:6", op, kFavMax) && op.kind == SetKind::FAV_SLOT && op.slot == 4 && op.team.id == 6,

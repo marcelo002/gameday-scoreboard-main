@@ -36,6 +36,7 @@ constexpr const char *kSetKeys[] = {"follow",    "team",       "mode",      "rot
                                     "anim",      "watch",     "watchstay",  "watchmine", "standing", "clocksize",  "textsize",
                                     "sportview", "idle",      "idledim",    "night",     "nightstart", "nightend", "nightbri",
                                     "nightdark", "idleturn",   "idlesoon",  "idleteam",  "idlepages", "pagetime",
+                                    "alertclear",
                                     "betdel",    "bet",        "propdel",   "prop",     "playerdel",  "player",
                                     "display",   "splitteam",  "split",     "full",     "areadetail"};
 
@@ -302,6 +303,7 @@ enum class SetKind : uint8_t {
   LIVE_ODDS,    // on, chance to win or live line
   OTHERS,       // on, other live scores in the league
   PP,           // on, hockey power play
+  ALERT_CLEAR,  // name: drops Home Assistant's alert
 };
 
 struct TeamRef {
@@ -700,6 +702,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::IDLE_PAGES;
     op.value = read_int(v);
     return op.value >= 1 && op.value <= kRotEvery;
+  }
+  if (k == "alertclear") {
+    // An alert's name, as Home Assistant set it
+    op.kind = SetKind::ALERT_CLEAR;
+    op.name = v;
+    return !v.empty() && v.size() <= 64;
   }
   if (k == "pagetime") {
     // "0:30": weather 30 s; teams use idleteam

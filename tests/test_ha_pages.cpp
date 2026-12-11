@@ -243,9 +243,86 @@ void test_rotation() {
   HCHECK(std::string(idle_view_key(IdleView::TILES)) == "tiles");
 }
 
+void test_alerts() {
+  using esphome::gameday::TickerSpan;
+  using esphome::gameday::panel_text;
+  // Icons by name, each a private-use glyph
+  HCHECK(ha_alert_icon("package") == 1 && ha_alert_icon("Water") == kHaAlertIconCount);
+  HCHECK(ha_alert_icon("") == 0 && ha_alert_icon("none") == 0 && ha_alert_icon("rocket") == 0);
+  HCHECK(ha_alert_glyph(0).empty() && ha_alert_glyph((uint8_t) (kHaAlertIconCount + 1)).empty());
+  HCHECK(ha_alert_glyph(1) == "\xEE\x80\x80" && ha_alert_glyph(16) == "\xEE\x80\x8F");
+  // panel_text keeps the icons, and only those
+  for (uint8_t i = 1; i <= kHaAlertIconCount; i++)
+    HCHECK(panel_text(ha_alert_glyph(i)) == ha_alert_glyph(i));
+  HCHECK(panel_text("\xEE\x80\x90") != "\xEE\x80\x90");
+
+  HaPages p;
+  HaAlert a;
+  a.name = "package";
+  a.text = "Package out front";
+  a.color = 0xE69632;
+  a.icon = ha_alert_icon("package");
+  HCHECK(p.set_alert(a) && p.alerts().size() == 1);
+  HCHECK(!p.set_alert(a));  // the same again changes nothing
+  a.text = "2 packages out front";
+  HCHECK(p.set_alert(a) && p.alerts().size() == 1 && p.alerts()[0].text == "2 packages out front");
+  HaAlert none;
+  none.name = "x";
+  HCHECK(!p.set_alert(none));  // no words, no icon
+  HaAlert unnamed = a;
+  unnamed.name = "";
+  HCHECK(!p.set_alert(unnamed) && p.alerts().size() == 1);
+  HaAlert w;
+  w.name = "washer";
+  w.text = "Washer done";
+  w.color = 0x00C8DC;
+  w.icon = ha_alert_icon("washer");
+  HCHECK(p.set_alert(w) && p.alerts().size() == 2);
+  // Long words cut
+  HaAlert lng;
+  lng.name = std::string(40, 'n');
+  lng.text = std::string(80, 'a');
+  HCHECK(p.set_alert(lng) && p.alerts().back().text.size() <= kHaAlertTextMax &&
+         p.alerts().back().name.size() <= kHaAlertNameMax);
+
+  // Newest first, each its own color
+  HaPages two;
+  two.set_alert(a);
+  two.set_alert(w);
+  std::vector<TickerSpan> spans;
+  const std::string lead = ha_alert_lead(two.alerts(), spans);
+  HCHECK(lead == ha_alert_glyph(2) + " Washer done | " + ha_alert_glyph(1) + " 2 packages out front");
+  HCHECK(spans.size() == 2 && spans[0].rgb == 0x00C8DC && spans[1].rgb == 0xE69632);
+  HCHECK(esphome::gameday::ticker_markup(lead, spans).find("`00C8DC " + ha_alert_glyph(2) + " Washer done`") !=
+         std::string::npos);
+  std::vector<TickerSpan> empty;
+  HCHECK(ha_alert_lead({}, empty).empty() && empty.empty());
+
+  // A fifth drops the oldest
+  HaPages full;
+  for (int i = 0; i < 5; i++) {
+    HaAlert x;
+    x.name = "a" + std::to_string(i);
+    x.text = "Alert " + std::to_string(i);
+    HCHECK(full.set_alert(x));
+  }
+  HCHECK(full.alerts().size() == kHaAlerts && full.alerts().front().name == "a1" && full.alerts().back().name == "a4");
+  HCHECK(full.clear_alert("a2") && full.alerts().size() == 3 && !full.clear_alert("a2"));
+  HCHECK(!full.clear_alert("nope") && full.clear_alert("") && full.alerts().empty() && !full.clear_alert(""));
+
+  // Words wait while play runs; the dot never does
+  HCHECK(ha_alert_words(true, "IN", "STATUS_HALFTIME") && ha_alert_words(true, "PRE", "STATUS_SCHEDULED"));
+  HCHECK(!ha_alert_words(true, "IN", "STATUS_IN_PROGRESS") && !ha_alert_words(false, "PRE", ""));
+  HCHECK(ha_alert_words(true, "APP", "STATUS_IN_PROGRESS"));
+  // The dot: rows centered, room for a gap and an edge
+  HCHECK(alert_dot_dy(8) == 2 && alert_dot_dy(12) == 4);
+  HCHECK(kAlertDotRoom == kAlertDotGap + kAlertDotPx + 1);
+}
+
 }  // namespace
 
 int run_ha_tests(int &total_checks) {
+  test_alerts();
   test_names();
   test_queue();
   test_timers();

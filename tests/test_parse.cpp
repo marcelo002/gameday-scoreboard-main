@@ -6503,8 +6503,8 @@ static void test_update_mark() {
 }
 
 // Every byte of a panel_text() result is printable ASCII or part of a Latin-1
-// character the fonts list (U+00A1 to U+00FF without the soft hyphen), the
-// only glyphs the panel's fonts carry.
+// character the fonts list (U+00A1 to U+00FF without the soft hyphen), or an
+// alert icon (U+E000 to U+E00F), the only glyphs the panel's fonts carry.
 static bool panel_drawable(const std::string &s) {
   for (size_t i = 0; i < s.size(); i++) {
     const uint8_t c = (uint8_t) s[i];
@@ -6514,6 +6514,10 @@ static bool panel_drawable(const std::string &s) {
       if (c == 0xC2 && ((uint8_t) s[i + 1] < 0xA1 || (uint8_t) s[i + 1] == 0xAD))
         return false;
       i++;
+      continue;
+    }
+    if (c == 0xEE && i + 2 < s.size() && (uint8_t) s[i + 1] == 0x80 && ((uint8_t) s[i + 2] & 0xF0) == 0x80) {
+      i += 2;
       continue;
     }
     return false;

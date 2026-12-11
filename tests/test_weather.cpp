@@ -869,7 +869,8 @@ void font_glyphs(const std::string &yaml, const std::string &id, std::string &ow
     if (line.find("extras:") != std::string::npos)
       in_extras = true;
     const size_t f = line.find("- file: ");
-    if (in_extras && f != std::string::npos)
+    // The first: Latin-1; then the alert icons
+    if (in_extras && f != std::string::npos && extra_file.empty())
       extra_file = line.substr(f + 8);
     const size_t q0 = line.find('\''), q1 = line.rfind('\'');
     if (line.find("- '") == std::string::npos || q1 <= q0)
