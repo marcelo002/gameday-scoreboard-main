@@ -317,6 +317,22 @@ void test_alerts() {
   // The dot: rows centered, room for a gap and an edge
   HCHECK(alert_dot_dy(8) == 2 && alert_dot_dy(12) == 4);
   HCHECK(kAlertDotRoom == kAlertDotGap + kAlertDotPx + 1);
+
+  // A page using the ticker's rows keeps them
+  TeamCard c;
+  c.abbr = "BUF";
+  c.next_opp = "KC";
+  AppFrame team;
+  team_summary_frame(c, "Su 1PM", 64, 64, team, nullptr);
+  HCHECK(ha_ticker_row_busy(team.texts, 64));
+  HCHECK(!ha_ticker_row_busy(team.texts, 128));
+  HaTile tiles[kHaTiles];
+  tiles[0].set = true;
+  tiles[0].label = "Porch";
+  tiles[0].value = "72F";
+  AppFrame tf;
+  HCHECK(ha_tiles_frame(tiles, 64, 64, tf) && !ha_ticker_row_busy(tf.texts, 64));
+  HCHECK(!ha_ticker_row_busy({}, 64));
 }
 
 }  // namespace

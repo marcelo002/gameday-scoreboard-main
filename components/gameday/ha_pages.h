@@ -149,6 +149,14 @@ inline bool ha_alert_words(bool shown, const std::string &game_state, const std:
   return shown && !(game_state == "IN" && status_name == "STATUS_IN_PROGRESS");
 }
 
+// A page's own words on the ticker's rows
+inline bool ha_ticker_row_busy(const std::vector<AppText> &texts, int h) {
+  for (const AppText &t : texts)
+    if (!t.text.empty() && t.y + esphome::gameday::font_rows(t.font) > h - 8)
+      return true;
+  return false;
+}
+
 void ha_message_frame(const HaMessage &m, int w, int h, AppFrame &f);
 void ha_timer_frame(const std::vector<HaTimer> &timers, int64_t now, int w, int h, AppFrame &f);
 // false with no tile set.
