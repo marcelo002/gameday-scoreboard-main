@@ -102,22 +102,33 @@ void board_ticker_lead(const std::string &text, uint32_t rgb) {
 }
 
 namespace {
-std::string alert_text;
-std::vector<TickerSpan> alert_spans;
+// On the heap: static RAM is near full
+struct AlertLead {
+  std::string text;
+  std::vector<TickerSpan> spans;
+};
+AlertLead *alert_lead = nullptr;
 uint32_t alert_dot = 0;
-int ticker_base_w = 0;  // before the dot's room
+int16_t ticker_base_w = 0;  // before the dot's room
 }  // namespace
 
 void board_ticker_alerts(const std::string &text, const std::vector<TickerSpan> &spans, uint32_t dot) {
-  alert_text = text;
-  alert_spans = spans;
   alert_dot = dot;
+  if (alert_lead == nullptr) {
+    if (text.empty())
+      return;
+    alert_lead = new (std::nothrow) AlertLead();
+    if (alert_lead == nullptr)
+      return;
+  }
+  alert_lead->text = text;
+  alert_lead->spans = spans;
 }
 
 namespace {
 // The board ticker's width, short of a dot
 void fit_ticker(lv_obj_t *t, int w) {
-  ticker_base_w = w;
+  ticker_base_w = (int16_t) w;
   const int x = alert_dot != 0 && w > ::espn::kAlertDotRoom ? w - ::espn::kAlertDotRoom : w;
   if (t != nullptr && lv_obj_get_style_width(t, LV_PART_MAIN) != x)
     lv_obj_set_width(t, x);
@@ -987,8 +998,10 @@ DrawResult board_draw(BoardView &v, const UpdateFields &f, image::Image *team_lo
     status = (ticker_colors ? ticker_markup(lead, {{lead, lead_rgb}}) : lead) + (status.empty() ? "" : " | ") + status;
   }
   // Home Assistant's alerts lead it all
-  if (&v == page_view && !alert_text.empty())
-    status = (ticker_colors ? ticker_markup(alert_text, alert_spans) : alert_text) + (status.empty() ? "" : " | ") + status;
+  if (&v == page_view && alert_lead != nullptr && !alert_lead->text.empty()) {
+    const AlertLead &a = *alert_lead;
+    status = (ticker_colors ? ticker_markup(a.text, a.spans) : a.text) + (status.empty() ? "" : " | ") + status;
+  }
   const std::string clock_text = panel_text(f.clock_text);
   const std::string down = panel_text(f.down_distance);
   const std::string rec[2] = {panel_text(f.team_record), panel_text(f.opponent_record)};
