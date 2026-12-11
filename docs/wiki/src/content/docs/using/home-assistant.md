@@ -136,6 +136,7 @@ An alert stays in the ticker until Home Assistant takes it down, for things that
 - Each alert leads the ticker in its color, with its small icon in front, like **Package out front**, on the game board and on every page with a ticker. Two or more go newest first.
 - While one or more is up, a small dot in the newest alert's color sits at the right end of the ticker, and the ticker stops just short of it.
 - During play in a game you follow, the ticker keeps the game and only the dot shows. The alert's words come back at a break, between periods, at halftime and before and after the game.
+- Pages that use the bottom row for their own words, like **My teams** with its next game, leave alerts and the dot off while they show.
 - Up to four can be up at once; a fifth takes the place of the oldest.
 - Alerts don't show during the night hours, and come back after them if they're still up.
 - The [device page](/using/device-page/#home-assistant-alerts) lists them, each with a **Clear** button.

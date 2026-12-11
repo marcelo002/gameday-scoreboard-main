@@ -7718,7 +7718,8 @@ void GamedayComponent::draw_(const UpdateFields &f) {
   board_ticker_lead(this->ticker_warning_(color), color);
   // Home Assistant's alerts: words between plays, the dot always
   const auto &alerts = this->ha_.alerts();
-  const bool shown = !alerts.empty() && !this->idle_.night && !this->demo_playing_();
+  const bool shown = !alerts.empty() && !this->idle_.night && !this->demo_playing_() &&
+                     !::espn::ha_ticker_row_busy(f.texts, this->board_h_());
   std::vector<TickerSpan> spans;
   std::string words;
   if (::espn::ha_alert_words(shown, f.game_state, this->ha_game_().status_name))
