@@ -8,17 +8,17 @@
   },
   "firmware": {
     "moonhub75": {
-      "flash": 3046600,
+      "flash": 3065000,
       "static_ram": 150000,
       "loop_stack": 8192
     },
     "moonhub75-2panel": {
-      "flash": 3046600,
+      "flash": 3065000,
       "static_ram": 150000,
       "loop_stack": 8192
     },
     "scoreboard75": {
-      "flash": 3022900,
+      "flash": 3041500,
       "static_ram": 149200,
       "loop_stack": 8192
     }
