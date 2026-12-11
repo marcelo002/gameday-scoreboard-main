@@ -464,10 +464,12 @@ void test_team_summary() {
   const uint8_t both = (uint8_t) (kGameDayOnly | (1u << (int) Display::WEATHER) | (1u << (int) Display::FLIGHTS));
   const uint8_t r = (uint8_t) IdleShow::ROTATE, t = (uint8_t) IdleShow::TEAMS;
   // Weather 120 s, flights 120 s, then 3 teams at 20 s: a 300 s cycle.
+  RotTurn turn;
   auto pick = [&](uint8_t show, int64_t now, int teams, bool home = true) {
-    return idle_pick(show, both, home, false, now, 120, teams, 20);
+    return idle_pick(show, both, home, false, now, 120, teams, 20, kRotDefault, false, false, false, &turn);
   };
-  ACHECK(pick(r, 3000, 3).app == Display::WEATHER && pick(r, 3000, 3).team == -1);  // 3000 % 300 = 0
+  ACHECK(pick(r, 3000, 3).app == Display::WEATHER && pick(r, 3000, 3).team == -1);
+  ACHECK(pick(r, 3000, 3).cycle == 300);
   ACHECK(pick(r, 3119, 3).app == Display::WEATHER);
   ACHECK(pick(r, 3120, 3).app == Display::FLIGHTS);
   ACHECK(pick(r, 3240, 3).team == 0 && pick(r, 3240, 3).app == Display::GAMEDAY);
@@ -475,31 +477,76 @@ void test_team_summary() {
   ACHECK(pick(r, 3299, 3).team == 2);
   ACHECK(pick(r, 3300, 3).app == Display::WEATHER);
   // No teams: weather and flights as before.
-  ACHECK(pick(r, 120, 0).app == Display::FLIGHTS && pick(r, 120, 0).team == -1);
+  turn = RotTurn{};
+  ACHECK(pick(r, 0, 0).app == Display::WEATHER && pick(r, 120, 0).app == Display::FLIGHTS && pick(r, 120, 0).team == -1);
+  ACHECK(pick(r, 240, 0).app == Display::WEATHER);
   // No home: the teams alone.
+  turn = RotTurn{};
   ACHECK(pick(r, 0, 2, false).team == 0 && pick(r, 25, 2, false).team == 1);
-  ACHECK(pick(r, 0, 0, false).app == Display::GAMEDAY);
+  ACHECK(pick(r, 40, 2, false).team == 0);
+  turn = RotTurn{};
+  ACHECK(pick(r, 0, 0, false).app == Display::GAMEDAY && turn.bit == -1);
   // Teams only, home or not.
   ACHECK(pick(t, 0, 2).team == 0 && pick(t, 20, 2).team == 1 && pick(t, 40, 2).team == 0);
   ACHECK(pick(t, 5, 0).team == -1 && pick(t, 5, 0).app == Display::GAMEDAY);
   // Weather alone ignores teams.
   ACHECK(pick((uint8_t) IdleShow::WEATHER, 3240, 3).app == Display::WEATHER);
   // Rotating's picked pages: flights, clock, scores and logo.
-  auto rot = [&](uint8_t pages, int64_t now, bool empty = false) {
-    return idle_pick(r, both, true, empty, now, 120, 2, 20, pages);
+  auto rot = [&](uint16_t pages, int64_t now, bool empty = false, const int *secs = nullptr) {
+    return idle_pick(r, both, true, empty, now, 120, 2, 20, pages, false, false, false, &turn, secs);
   };
-  const uint8_t fcsl = kRotFlights | kRotClock | kRotScores | kRotLogo;
+  const uint16_t fcsl = kRotFlights | kRotClock | kRotScores | kRotLogo;
+  turn = RotTurn{};
   ACHECK(rot(fcsl, 0).app == Display::FLIGHTS);
   ACHECK(rot(fcsl, 120).view == IdleView::CLOCK && rot(fcsl, 120).app == Display::GAMEDAY);
   ACHECK(rot(fcsl, 240).view == IdleView::SCORES && rot(fcsl, 360).view == IdleView::LOGO);
   ACHECK(rot(fcsl, 480).app == Display::FLIGHTS && rot(fcsl, 480).team == -1);
-  // Empty sky without weather keeps the flights.
-  ACHECK(rot(fcsl, 0, true).app == Display::FLIGHTS);
+  // No planes: flights is skipped, the clock comes up.
+  ACHECK(rot(fcsl, 600, true).view == IdleView::CLOCK);
+  turn = RotTurn{};
+  ACHECK(rot(kRotWeather | kRotFlights, 0, true).app == Display::WEATHER);
+  ACHECK(rot(kRotWeather | kRotFlights, 120, true).app == Display::WEATHER && turn.start == 120);
+  // Flights alone with none near: the clock.
+  turn = RotTurn{};
+  ACHECK(rot(kRotFlights, 0, true).app == Display::GAMEDAY && rot(kRotFlights, 0, true).cycle == 0);
   // Teams and the clock: 2 teams at 20 s, then 120 s.
+  turn = RotTurn{};
+  ACHECK(rot(kRotTeams | kRotClock, 0).team == 0);
   ACHECK(rot(kRotTeams | kRotClock, 25).team == 1 && rot(kRotTeams | kRotClock, 40).view == IdleView::CLOCK);
   ACHECK(rot(kRotTeams | kRotClock, 160).team == 0);
   // Teams unpicked: no team pages.
+  turn = RotTurn{};
   ACHECK(rot(kRotWeather, 3000).app == Display::WEATHER && rot(kRotWeather, 3000).team == -1);
+  // A time per page: weather 60 s, flights 15 s, clock default.
+  int secs[kRotBits];
+  for (int &v : secs)
+    v = 0;
+  secs[0] = 60;
+  secs[1] = 15;
+  const uint16_t wfc = kRotWeather | kRotFlights | kRotClock;
+  turn = RotTurn{};
+  ACHECK(rot(wfc, 1000, false, secs).app == Display::WEATHER && rot(wfc, 1000, false, secs).cycle == 195);
+  ACHECK(rot(wfc, 1059, false, secs).app == Display::WEATHER && rot(wfc, 1060, false, secs).app == Display::FLIGHTS);
+  ACHECK(rot(wfc, 1074, false, secs).app == Display::FLIGHTS && rot(wfc, 1075, false, secs).view == IdleView::CLOCK);
+  // A longer time mid-turn doesn't stretch the turn.
+  secs[3] = 300;
+  ACHECK(rot(wfc, 1194, false, secs).view == IdleView::CLOCK && rot(wfc, 1195, false, secs).app == Display::WEATHER);
+  // Nor does a shorter one cut it.
+  secs[0] = 10;
+  ACHECK(rot(wfc, 1250, false, secs).app == Display::WEATHER && rot(wfc, 1255, false, secs).app == Display::FLIGHTS);
+  // A page gone mid-turn: the next one now.
+  ACHECK(rot(wfc, 1260, true, secs).view == IdleView::CLOCK && turn.start == 1260);
+  // The clock set back: a fresh turn.
+  ACHECK(rot(wfc, 500, false, secs).app == Display::WEATHER && turn.start == 500);
+  // Saved times
+  ACHECK(rot_time_byte(0) == kRotTimeDefault && rot_time_byte(-1) == kRotTimeRound);
+  ACHECK(rot_time_seconds(rot_time_byte(30)) == 30 && rot_time_seconds(rot_time_byte(3)) == kRotTimeMin);
+  ACHECK(rot_time_seconds(rot_time_byte(5000)) == kRotTimeMax && rot_time_seconds(rot_time_byte(47)) == 45);
+  ACHECK(rot_time_seconds(0) == 0 && rot_time_seconds(kRotTimeRound) == -1 && rot_time_seconds(200) == 0);
+  ACHECK(rot_turn_seconds(0, rot_time_byte(20), 120, 62) == 20 && rot_turn_seconds(0, 0, 120, 62) == 120);
+  // One round: weather, flights, calendar only, when known.
+  ACHECK(rot_turn_seconds(0, kRotTimeRound, 120, 62) == 62 && rot_turn_seconds(0, kRotTimeRound, 120, 0) == 120);
+  ACHECK(rot_turn_seconds(8, kRotTimeRound, 120, 16) == 16 && rot_turn_seconds(7, kRotTimeRound, 120, 16) == 120);
   ACHECK(idle_rot_pages(0) == kRotDefault && idle_rot_pages(idle_rot_byte(9)) == 9);
   ACHECK(idle_rot_pages(kRotSaved) == kRotDefault && idle_rot_pages(9) == kRotDefault);
 

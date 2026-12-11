@@ -435,6 +435,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_idle_pages(int pages);
   void set_idle_soon(int minutes);
   void set_idle_team(int seconds);
+  // Rotating's time for one page: 0 default, -1 one round.
+  void set_page_time(int bit, int seconds);
   // Home Assistant's actions (ha_pages.h).
   void ha_message(const std::string &text, int seconds, const std::string &color, const std::string &icon);
   void ha_clear_message();
@@ -1222,6 +1224,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   Prefs8 prefs8_{};
   ESPPreferenceObject pref9_;
   Prefs9 prefs9_{};
+  // Rotating's time per page (idle.h rot_time_byte).
+  struct RotTimes {
+    uint8_t s[::espn::kRotSlots];
+  } __attribute__((packed));
+  static_assert(sizeof(RotTimes) == 16, "RotTimes keeps its size, or every page time resets");
+  ESPPreferenceObject rot_times_pref_;
+  RotTimes rot_times_{};
+  ::espn::RotTurn rot_turn_;
+  int rot_cycle_{0};  // seconds, for the device page
+  int rot_round_(int bit) const;
   // The team endpoint's answer for the saved team (startup.h), so a boot can
   // skip that read and go straight to the scoreboard.
   ESPPreferenceObject team_cache_pref_;

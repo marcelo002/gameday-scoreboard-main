@@ -3323,7 +3323,7 @@ test("the idle display offers weather and flights, their timing, and dark at nig
   await idle.selectOption("8");
   await expectSet(request, { idle: "8" });
   await expect(page.locator("#idleTurnRow")).toBeVisible();
-  const turn = page.getByRole("combobox", { name: /^Each page for/ });
+  const turn = page.getByRole("combobox", { name: /^Default time/ });
   await expect(turn).toHaveValue("2");
   await turn.selectOption("5");
   await expectSet(request, { idleturn: "5" });
@@ -3435,6 +3435,34 @@ test("the idle display offers weather and flights, their timing, and dark at nig
   await expect(page.locator("#idleTeamRow")).toBeHidden();
   await expect(page.locator("#idleSoonRow")).toBeHidden();
   await expect(page.locator("#nightDarkRow")).toBeHidden();
+});
+
+test("each Rotating page takes its own time", async ({ page, request }) => {
+  await reset(request, { idle: 8, idlepages: 129, displays: ROCKET_DISPLAYS, rotcycle: 240 });
+  await page.goto("/");
+  const wx = page.getByRole("combobox", { name: "Weather for" });
+  const rocket = page.getByRole("combobox", { name: "Rocket launches for" });
+  await expect(wx).toHaveValue("0");
+  await expect(rocket).toHaveValue("0");
+  // Unticked pages and teams: no time
+  await expect(page.getByRole("combobox", { name: "Clock for" })).toBeHidden();
+  await expect(page.locator("#rotT2")).toHaveCount(0);
+  await rocket.selectOption("20");
+  await expectSet(request, { pagetime: "7:20" });
+  await wx.selectOption("-1");
+  await expectSet(request, { pagetime: "0:-1" });
+  // One round only where a page has screens
+  await expect(rocket.locator('option[value="-1"]')).toHaveCount(0);
+  await expect(page.locator("#rotCycle")).toHaveText("One full rotation: about 4 min.");
+  await reset(request, { idle: 8, idlepages: 129, displays: ROCKET_DISPLAYS, pagetimes: [-1, 0, 0, 0, 0, 0, 0, 20, 0] });
+  await page.reload();
+  await expect(wx.locator("option:checked")).toHaveText("One round");
+  await expect(rocket.locator("option:checked")).toHaveText("20 s");
+  // Firmware without page times: no choice
+  await reset(request, { idle: 8, idlepages: 129, displays: ROCKET_DISPLAYS, pagetimes: null, rotcycle: null });
+  await page.reload();
+  await expect(wx).toBeHidden();
+  await expect(page.locator("#rotCycle")).toBeHidden();
 });
 
 test("the idle display keeps each tap through a slow re-read", async ({ page, request }) => {

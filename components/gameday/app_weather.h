@@ -72,6 +72,7 @@ class WeatherApp final : public espn::App {
   void dropped() override;
   void frame(int w, int h, int64_t now, espn::AppFrame &out) const override;
   uint32_t redraw_ms() const override { return this->redraw_; }
+  uint32_t round_s(int64_t now) const override;
   void photo_failed(int64_t now) override;
   std::string ticker_warning(int64_t now, uint32_t &color) const override;
   bool sky(int64_t now, espn::SkyNow &out) const override;

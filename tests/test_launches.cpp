@@ -365,11 +365,25 @@ void test_rotation() {
   LCHECK(idle_shows_app(ls) && idle_choice(ls, false).view == IdleView::APP);
   // Rotating: weather, flights, launches, then the clock
   const uint8_t pages = kRotWeather | kRotFlights | kRotLaunches | kRotClock;
-  auto rot = [&](int64_t now, bool any) { return idle_pick(r, both, true, false, now, 120, 0, 20, pages, false, any); };
+  RotTurn turn;
+  auto rot = [&](int64_t now, bool any) {
+    return idle_pick(r, both, true, false, now, 120, 0, 20, pages, false, any, false, &turn);
+  };
   LCHECK(rot(0, true).app == Display::WEATHER && rot(120, true).app == Display::FLIGHTS);
   LCHECK(rot(240, true).app == Display::LAUNCHES && rot(360, true).view == IdleView::CLOCK);
   // No launch: skips its turn
+  turn = RotTurn{};
+  LCHECK(rot(0, false).app == Display::WEATHER && rot(120, false).app == Display::FLIGHTS);
   LCHECK(rot(240, false).view == IdleView::CLOCK);
+  // Its own time: 20 s, then the clock
+  int secs[kRotBits] = {0, 0, 0, 0, 0, 0, 0, 20, 0};
+  turn = RotTurn{};
+  auto timed = [&](int64_t now) {
+    return idle_pick(r, both, true, false, now, 120, 0, 20, pages, false, true, false, &turn, secs);
+  };
+  LCHECK(timed(0).app == Display::WEATHER && timed(120).app == Display::FLIGHTS);
+  LCHECK(timed(240).app == Display::LAUNCHES);
+  LCHECK(timed(259).app == Display::LAUNCHES && timed(260).view == IdleView::CLOCK);
   // The launches bit lives in its own byte
   LCHECK(idle_rot_byte(kRotLaunches | kRotClock) == (kRotSaved | kRotClock) && idle_rot_hi(kRotLaunches) == 1);
   LCHECK(idle_rot_pages(idle_rot_byte(kRotLaunches), idle_rot_hi(kRotLaunches)) == kRotLaunches);

@@ -189,8 +189,8 @@
               <option value="3">My team today</option><option value="4">Off or dim</option><option value="5">Team logo</option>
               <option value="6">Weather</option><option value="7">Flight Tracker</option><option value="8">Rotating</option><option value="9">My teams</option><option value="10" id="idleHaOpt" hidden>Home Assistant</option><option value="11" id="idleRocketOpt" hidden>Rocket launches</option><option value="12" id="idleCalOpt" hidden>Calendar</option>
             </select></div>
-            <div id="idlePagesRow" hidden><p class="hint">Pages Rotating shows in turn. At least one stays on.</p><div class="ctl"><label>Weather<small>The weather at home.</small></label><button class="sw" id="rotPg0" aria-label="Weather in Rotating"></button></div><div class="ctl"><label>Flight Tracker<small>The planes near home.</small></label><button class="sw" id="rotPg1" aria-label="Flight Tracker in Rotating"></button></div><div class="ctl"><label>My teams<small>A page for each favorite team.</small></label><button class="sw" id="rotPg2" aria-label="My teams in Rotating"></button></div><div class="ctl"><label>Clock<small>The time and date.</small></label><button class="sw" id="rotPg3" aria-label="Clock in Rotating"></button></div><div class="ctl"><label>Recent scores<small>The latest finals.</small></label><button class="sw" id="rotPg4" aria-label="Recent scores in Rotating"></button></div><div class="ctl"><label>Team logo<small>Your team's logo and next game.</small></label><button class="sw" id="rotPg5" aria-label="Team logo in Rotating"></button></div><div class="ctl" id="rotPgHa" hidden><label>Home Assistant<small>The tiles Home Assistant sets.</small></label><button class="sw" id="rotPg6" aria-label="Home Assistant in Rotating"></button></div><div class="ctl" id="rotPgRocket" hidden><label>Rocket launches<small>The next launch near you.</small></label><button class="sw" id="rotPg7" aria-label="Rocket launches in Rotating"></button></div><div class="ctl" id="rotPgCal" hidden><label>Calendar<small>Today's events from Home Assistant.</small></label><button class="sw" id="rotPg8" aria-label="Calendar in Rotating"></button></div></div>
-            <div class="ctl" id="idleTurnRow" hidden><label for="idleturn">Each page for<small>My teams uses Each team for.</small></label><select id="idleturn" aria-label="Each page for"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>
+            <div id="idlePagesRow" hidden><p class="hint">Pages Rotating shows in turn, each for its own time or the Default time. One round shows each of a page's screens once. At least one page stays on.</p><div class="ctl"><label>Weather<small>The weather at home.</small></label><select class="pgt" id="rotT0" aria-label="Weather for" hidden></select><button class="sw" id="rotPg0" aria-label="Weather in Rotating"></button></div><div class="ctl"><label>Flight Tracker<small>The planes near home.</small></label><select class="pgt" id="rotT1" aria-label="Flight Tracker for" hidden></select><button class="sw" id="rotPg1" aria-label="Flight Tracker in Rotating"></button></div><div class="ctl"><label>My teams<small>A page for each favorite team.</small></label><button class="sw" id="rotPg2" aria-label="My teams in Rotating"></button></div><div class="ctl"><label>Clock<small>The time and date.</small></label><select class="pgt" id="rotT3" aria-label="Clock for" hidden></select><button class="sw" id="rotPg3" aria-label="Clock in Rotating"></button></div><div class="ctl"><label>Recent scores<small>The latest finals.</small></label><select class="pgt" id="rotT4" aria-label="Recent scores for" hidden></select><button class="sw" id="rotPg4" aria-label="Recent scores in Rotating"></button></div><div class="ctl"><label>Team logo<small>Your team's logo and next game.</small></label><select class="pgt" id="rotT5" aria-label="Team logo for" hidden></select><button class="sw" id="rotPg5" aria-label="Team logo in Rotating"></button></div><div class="ctl" id="rotPgHa" hidden><label>Home Assistant<small>The tiles Home Assistant sets.</small></label><select class="pgt" id="rotT6" aria-label="Home Assistant for" hidden></select><button class="sw" id="rotPg6" aria-label="Home Assistant in Rotating"></button></div><div class="ctl" id="rotPgRocket" hidden><label>Rocket launches<small>The next launch near you.</small></label><select class="pgt" id="rotT7" aria-label="Rocket launches for" hidden></select><button class="sw" id="rotPg7" aria-label="Rocket launches in Rotating"></button></div><div class="ctl" id="rotPgCal" hidden><label>Calendar<small>Today's events from Home Assistant.</small></label><select class="pgt" id="rotT8" aria-label="Calendar for" hidden></select><button class="sw" id="rotPg8" aria-label="Calendar in Rotating"></button></div><p class="hint" id="rotCycle" hidden></p></div>
+            <div class="ctl" id="idleTurnRow" hidden><label for="idleturn">Default time<small>For pages left on Default. My teams uses Each team for.</small></label><select id="idleturn" aria-label="Default time"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>
             <div class="ctl" id="idleTeamRow" hidden><label for="idleteam">Each team for<small>Each favorite with a game to come gets a page.</small></label><select id="idleteam" aria-label="Each team for"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option></select></div>
             <div class="ctl" id="idleSoonRow" hidden><label for="idlesoon">Next game back<small>The board returns this long before a game you follow starts.</small></label><select id="idlesoon" aria-label="Next game back"><option value="0">At the start</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option></select></div>
             <p class="hint" id="idleHome" hidden>Set a home on the Flight Tracker card first. Until then the panel shows the clock.</p>
@@ -1145,6 +1145,16 @@
       if (m) setGD({ idlepages: m });
     };
   }
+  // Each page's own time; -1 one round
+  const PAGE_TIMES = [10, 15, 20, 30, 45, 60, 120, 180, 300, 600];
+  const secText = (t) => (t < 60 ? t + " s" : t / 60 + " min");
+  for (const i of [0, 1, 3, 4, 5, 6, 7, 8]) {
+    const sel = $("#rotT" + i);
+    sel.add(new Option("Default", "0"));
+    if (i === 0 || i === 1 || i === 8) sel.add(new Option("One round", "-1"));
+    PAGE_TIMES.forEach((t) => sel.add(new Option(secText(t), String(t))));
+    sel.onchange = () => setGD({ pagetime: i + ":" + sel.value });
+  }
   const idleTeam = $("#idleteam");
   idleTeam.onchange = () => setGD({ idleteam: idleTeam.value });
   const idleDim = $("#idledim");
@@ -1186,7 +1196,18 @@
       const b = $("#rotPg" + i), lit = !!(rot & (1 << i));
       setOn(b, lit, "aria-checked");
       b.disabled = lit && (rot & (rot - 1)) === 0;
+      const sel = $("#rotT" + i);
+      if (!sel) continue;
+      // Firmware with page times lists them
+      sel.hidden = !lit || !S.pagetimes;
+      if (sel.hidden || document.activeElement === sel) continue;
+      const t = String(S.pagetimes[i] || 0);
+      if (![...sel.options].some((o) => o.value === t)) sel.add(new Option(secText(Number(t)), t));
+      sel.value = t;
     }
+    const cyc = Number(S.rotcycle) || 0;
+    $("#rotCycle").hidden = !S.pagetimes || cyc <= 0;
+    $("#rotCycle").textContent = "One full rotation: about " + (cyc < 90 ? cyc + " s" : Math.round(cyc / 60) + " min") + ".";
     // Older firmware: weather, flights and teams only.
     const rotTurn = S.idlepages === undefined || (rot & ~4) !== 0;
     $("#idleTurnRow").hidden = show !== 8 || S.idleturn === undefined || !rotTurn;

@@ -651,6 +651,8 @@ class App {
   virtual uint32_t idle_poll_ms(int64_t /*now*/) const { return 0; }
   // Nothing worth an idle display's turn now.
   virtual bool idle_skip(int64_t /*now*/) const { return false; }
+  // Seconds to show each own screen once; 0 unknown.
+  virtual uint32_t round_s(int64_t /*now*/) const { return 0; }
   // A home it keeps for others; false for none.
   virtual bool home(int32_t & /*lat_e4*/, int32_t & /*lon_e4*/, std::string * /*place*/) const { return false; }
   // A warning for every display's ticker; "" for none.

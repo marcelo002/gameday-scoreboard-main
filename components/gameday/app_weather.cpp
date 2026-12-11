@@ -608,6 +608,15 @@ size_t WeatherApp::rotation(int64_t now, Page *out, size_t cap) const {
 
 static uint32_t page_s(Page p) { return p == Page::ALERTS || p == Page::RADAR ? 12 : p == Page::AIR ? 8 : 10; }
 
+uint32_t WeatherApp::round_s(int64_t now) const {
+  Page list[kPages];
+  const size_t n = this->rotation(now, list, kPages);
+  uint32_t total = 0;
+  for (size_t i = 0; i < n; i++)
+    total += page_s(list[i]);
+  return total;
+}
+
 Page WeatherApp::page(int64_t now, uint32_t *left) const {
   Page list[kPages];
   const size_t n = this->rotation(now, list, kPages);

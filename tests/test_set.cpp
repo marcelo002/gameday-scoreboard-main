@@ -75,6 +75,7 @@ struct Settings {
   int idle{0}, idledim{0}, nightstart{kNightStartDefault}, nightend{kNightEndDefault},
       nightbri{kNightBrightnessDefault}, idleturn{kIdleTurnDefault}, idlesoon{kIdleSoonDefault},
       idleteam{kTeamPageDefault}, idlepages{kRotDefault};
+  int pagetimes[kRotBits]{};  // seconds, 0 default, -1 one round
   bool night{false}, nightdark{false};
   Bet bets[kBetSlots]{};
   Prop props[kPropSlots]{};
@@ -188,6 +189,12 @@ void load(Settings &s, JsonObjectConst o) {
   num("idlesoon", s.idlesoon);
   num("idleteam", s.idleteam);
   num("idlepages", s.idlepages);
+  if (o["pagetimes"].is<JsonArrayConst>()) {
+    int i = 0;
+    for (auto v : o["pagetimes"].as<JsonArrayConst>())
+      if (i < kRotBits)
+        s.pagetimes[i++] = v.as<int>();
+  }
   flag("night", s.night);
   flag("nightdark", s.nightdark);
   if (o["nightstart"].is<const char *>())
@@ -412,6 +419,7 @@ void apply(Settings &s, const SetOp &op) {
     case SetKind::IDLE_SOON: s.idlesoon = op.value; break;
     case SetKind::IDLE_TEAM: s.idleteam = op.value; break;
     case SetKind::IDLE_PAGES: s.idlepages = op.value; break;
+    case SetKind::PAGE_TIME: s.pagetimes[op.slot] = op.value; break;
   }
 }
 
@@ -474,6 +482,9 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["idlesoon"] = s.idlesoon;
   doc["idleteam"] = s.idleteam;
   doc["idlepages"] = s.idlepages;
+  JsonArray pt = doc["pagetimes"].to<JsonArray>();
+  for (int v : s.pagetimes)
+    pt.add(v);
   JsonArray bets = doc["bets"].to<JsonArray>();
   for (int i = 0; i < kBetSlots; i++) {
     const Bet &b = s.bets[i];
@@ -785,7 +796,7 @@ void test_parse_set() {
     bool known = parse_set(key, "1", op, kFavMax) || parse_set(key, "nfl:6", op, kFavMax) ||
                  parse_set(key, "", op, kFavMax) || parse_set(key, "07:00", op, kFavMax) ||
                  parse_set(key, "1,nfl,6,ml,", op, kFavMax) || parse_set(key, "nfl,3918298,2,ALLEN", op, kFavMax) ||
-                 parse_set(key, "nfl,3918298", op, kFavMax) ||
+                 parse_set(key, "nfl,3918298", op, kFavMax) || parse_set(key, "0:30", op, kFavMax) ||
                  parse_set(key, "0,nfl,3918298,2,ALLEN,td,yes,", op, kFavMax);
     SCHECK(known, "kSetKeys has %s but parse_set refuses every value", key);
   }
