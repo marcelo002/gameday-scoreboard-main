@@ -15,6 +15,7 @@
 #include "badge.h"
 #include "board_layout.h"
 #include "espn_parse.h"
+#include "ha_pages.h"
 #include "landmarks.h"
 #include "logo_lru.h"
 #include "offseason.h"
