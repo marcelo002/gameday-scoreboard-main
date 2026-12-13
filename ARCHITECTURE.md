@@ -1,6 +1,6 @@
 # Architecture
 
-How Game Day Scoreboard is put together: the builds, the components, the
+How Apollo Automation Pulse is put together: the builds, the components, the
 path a score takes from ESPN (or for minor league baseball, the MLB Stats
 API, and for the AHL and the ECHL, HockeyTech's feed) to the panel and the
 device page, the update channels, and the sites,
@@ -17,9 +17,9 @@ everything else from `firmware/gameday-common.yaml`.
 
 | File | What it is | Variant | Released |
 |---|---|---|---|
-| `gameday.yaml` | MoonHub75 pinout (the Apollo M-1 Rev6 shares it) | `moonhub75` | Yes, home page and M-1 installer, one panel |
-| `gameday-2panel.yaml` | `gameday.yaml` booting two panels wide | `moonhub75` (crash report says `moonhub75-2panel`) | Yes, home page and M-1 installer, two panels; updates from `moonhub75` |
-| `gameday-scoreboard75.yaml` | scoreboard75 controller board, boots two panels wide | `scoreboard75` | Yes, home page installer |
+| `gameday.yaml` | MoonHub75 pinout (the Apollo M-1 Rev6 shares it) | `moonhub75` | Yes, the Apollo installer for the M-1, and the home page and `install/diy` for boards you built, one panel |
+| `gameday-2panel.yaml` | `gameday.yaml` booting two panels wide | `moonhub75` (crash report says `moonhub75-2panel`) | Yes, the home page and `install/diy` for boards you built, two panels; updates from `moonhub75` |
+| `gameday-scoreboard75.yaml` | scoreboard75 controller board, boots two panels wide | `scoreboard75` | Yes, the home page, for boards you built |
 | `gameday-demo.yaml`, `gameday-scoreboard75-demo.yaml` | release build plus `pages/demo.yaml`: a scripted game, no updater | as above | Never |
 | `gameday-bar.yaml`, `gameday-scoreboard75-bar.yaml` | release build plus `pages/bar.yaml`: always on the beta channel, installs on its own at night | as above | Beta channel only |
 
@@ -70,17 +70,28 @@ caches. CI builds with the ESPHome version pinned as `ESPHOME_VERSION` in
 ### Pages (`firmware/pages/`)
 
 - `boot.yaml`: the boot and setup overlay on LVGL's top layer: starting,
-  setup (QR code, hotspot name), joining, Wi-Fi lost, sign-in Wi-Fi, the
-  address screen, and the boot button hold (10 s Reset Wi-Fi, 20 s factory
-  reset, 30 s cancel). Off Wi-Fi the QR code is a Wi-Fi join code for the
-  panel's open hotspot, shown only once the hotspot is up; on Wi-Fi it is the
-  device page's `http://<ip>/` (`components/gameday/setup_qr.h`). `boot_view`
-  sets it with `lv_qrcode_update`, only when the text changes. The overlay
-  wears the Apollo Pulse brand: navy, APOLLO PULSE, a green-on-blue bar and
+  setup, joining, Wi-Fi lost, sign-in Wi-Fi, the address after every
+  restart, and the boot button hold (10 s Reset Wi-Fi, 20 s factory reset,
+  30 s cancel). Each state with an address shows a connect card
+  (`connect_card.h`), after the M-1's WLED setup card: numbered steps, the
+  address and a 21x21 QR code of `HTTP://<ip>`, uppercase so any IPv4
+  address fits version 1 in alphanumeric mode. Off Wi-Fi the address is the
+  hotspot's, 192.168.4.1, shown only once the hotspot is up; on Wi-Fi it is
+  the device page's. The code is encoded with the qrcodegen library
+  (`qrcodegen.c`, LVGL 9.5's copy without its LVGL glue) and painted one LED
+  a module, white on black, by `boot_card.cpp` into a PSRAM canvas: the whole
+  card on one 64x64, the code alone beside LVGL's labels on wider panels.
+  While a code shows, the words are dimmed. On the setup and address cards
+  (not Wi-Fi lost or sign-in, which can last hours) the panel's brightness is
+  held at no less than 220 (`card_floor_wanted` in `connect_card.h`,
+  `card_brightness` in `guard.h`) unless dimming or the heat and power guard
+  is holding it lower. The overlay
+  wears the Apollo Automation Pulse brand (APOLLO PULSE on the panel):
+  navy, the words APOLLO PULSE, a green-on-blue bar and
   Apollo the dog, a 64x64 canvas (`boot_dog.cpp`) painted from Apollo
   Automation's logo, scaled to 64 rows by `scripts/build_apollo.py` from
   `firmware/art/apollo/apollo.png` into `apollo_logo.h`. `boot_brand.h`
-  places the dog, the QR box and the words for each panel layout.
+  places the dog, the code's slot and the words for each panel layout.
 - `gameday-live.yaml`: the scoreboard page's widgets, for boards 64, 128,
   192 and 256 pixels wide, with the splashes and fireworks (which splashes
   get them: `splash_fireworks`, `alerts.h`). `tt_bind_view` hands the
@@ -294,13 +305,13 @@ With Rotating live games, the watcher reads every live game of the sources'
 leagues (`WatchCtx::all`), ESPN's only, as ever (`from_espn`), and a big play
 jumps the area (`a2_jump_`) instead of taking the main board.
 
-**Other displays.** Each area shows one display: Game Day (everything
+**Other displays.** Each area shows one display: the scoreboard (everything
 above) or another, an `App` (`apps.h`) that `register_apps` in
 `app_list.cpp` puts in its `Display` slot at boot; the firmware lists the
 ones it has (`AppSlots::mask`) in the state document's `displays`, and the
 page offers only those. The main area's choice is `display` (the `display`
 set key, `SplitPrefs::display`, refused for one the firmware lacks); the
-second area's are `SplitShow` 5 to 8, Game Day (the board's own game, the
+second area's are `SplitShow` 5 to 8, the scoreboard (the board's own game, the
 area's `AreaView::GAME`, while the main area shows another) and one per
 display (`AreaView::APP`, never the one the main area shows). `main_view`
 puts the clock up in the night hours unless the display says it's busy,
@@ -309,7 +320,7 @@ gaps (`start_app_job_`, after the area's own reads) only while it's on
 screen, at its `poll_ms`, each read fitted with `AppTimes`, on its own
 `Source` and `HostWait`; `open_` sends its method, body and headers
 (`AppRequest`) and tells its hosts apart (`url_source`). On the fetch task
-the body goes through Game Day's own JSON reader (`ContainerReader`), so a
+the body goes through the scoreboard's own JSON reader (`ContainerReader`), so a
 display adds no second reader to flash: either it gives a `filter` and the
 component reads the body as one document for its `parse_doc`, or its
 `parse` streams an `AppStream`, looking ahead with `peek` and reading each
@@ -333,9 +344,9 @@ on the board, `RowsView`, its line and its own pool in the second area
 `tz_fahrenheit` the units it reads in: miles, mph and feet in the US and UK
 time zones, Fahrenheit in the US ones alone. Its own set keys go after `kSetKeys`, its
 settings in their own blob, its state under its key, its host's status in
-the health block. Game Day's own reads, splashes and Home Assistant's
-sensors carry on whatever the areas show; its splash shows only where Game
-Day is on screen.
+the health block. The scoreboard's own reads, splashes and Home Assistant's
+sensors carry on whatever the areas show; its splash shows only where the
+scoreboard is on screen.
 
 **The F1 display.** `F1App` (`app_f1.h`) reads ESPN's F1 header (the running
 order, and the weekend's sessions as a backup schedule), Jolpica's next race,
@@ -864,10 +875,11 @@ answer up to eight DNS lookups per pass of the main loop instead of one.
 `captive.h` notices a network that wants a sign-in page and says so on the
 panel and the page.
 
-After a new join with "Show how to connect" on, the IP address and `.local`
+After a new join with "Show the address when the panel starts" on, or once
+after the address changed (`boot_ip_changed`), the IP address and `.local`
 name lead the ticker for 30 s once the boot screen goes (`setup_qr.h`,
 `show_join_address`), and a live game on a panel that has a team cuts the
-join's QR screen short (`board_live`, `boot.yaml`). The scoreboard page
+join's address screen short (`board_live`, `boot.yaml`). The scoreboard page
 hides the ticker under a full-board message, and lends it to the message
 while the line is on (`join_line`, `ticker_host`), so the address still
 shows under "Can't reach ESPN" or "Getting ready".
@@ -915,9 +927,10 @@ state document.
 ## Sites
 
 - `docs/site`: the installer and support site for GitHub Pages
-  (`site_base`). Pages: home (the installer, with a board picker
-  for the M-1 and scoreboard75), `install/diy` (the M-1 and MoonHub75 installer,
-  one or two panels), `diy`, `setup`, `support`, `privacy`,
+  (`site_base`). Pages: home (links an Apollo M-1 to the Apollo
+  installer, `install.apolloautomation.com/#/m-1`, and keeps a board picker
+  for boards you built, MoonHub75 pinout and scoreboard75), `install/diy`
+  (the installer for boards on the MoonHub75 pinout, one or two panels), `diy`, `setup`, `support`, `privacy`,
   `changelog`. Links are relative so the site works under the Pages project
   path. A release deploy adds `firmware/<variant>/` manifests and images, the
   beta channel folders, the rendered changelog, FAQ JSON-LD, `sitemap.xml`

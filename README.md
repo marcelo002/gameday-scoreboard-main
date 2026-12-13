@@ -1,18 +1,18 @@
-# Game Day Scoreboard
+# Apollo Automation Pulse
 
-## Credits and thanks
+<p align="center"><img src="docs/wiki/src/assets/panel/touchdown-128x64.gif" width="512" alt="A touchdown: the run play, then the splash"></p>
 
-- **Brandon Harvey ([@bharvey88](https://github.com/bharvey88))** started Game Day Scoreboard. Thank you, Brandon, for all the work that went into it, and for releasing it under the MIT license, so everyone can use, change and share it (see [LICENSE](LICENSE)).
-- Apollo Automation maintains this fork of the project.
-- It is built on [hub75-studio](https://github.com/pavlov-net/hub75-studio)'s LVGL pages and controller packages, and on the attribute model of the [ha-teamtracker](https://github.com/vasqued2/ha-teamtracker) integration. Thanks to both projects.
+<p align="center">
+<img src="docs/wiki/src/assets/panel/football-live-128x64.png" width="256" alt="Live football board on a 128x64 panel">
+<img src="docs/wiki/src/assets/panel/flights-card-128x64.png" width="256" alt="Nearest plane: callsign, airline, route, type, height">
+<img src="docs/wiki/src/assets/panel/weather-now-128x64.png" width="256" alt="Weather now: temperature, sky and wind">
+</p>
 
-![Touchdown fireworks on the panel](docs/site/media/touchdown.gif)
+<p align="center"><sub>Drawn by the panel's own code, 128x64. Left to right: live game, Flight Tracker, Weather. Badges stand in for the team logos, the touchdown's fireworks are left out, the airline's code stands in for its logo, and the plane and forecast are samples.</sub></p>
 
-A standalone scoreboard for HUB75 LED matrix panels. Install it from your browser, join it to WiFi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, minor league baseball (Triple-A to Single-A, read from MLB's own stats API, since ESPN doesn't carry it), the NBA, the WNBA, men's college basketball, the NHL, the AHL and the ECHL (read from HockeyTech, the stats service those leagues use), MLS, the Premier League, golf's PGA Tour and LPGA Tour, Formula 1 and the NASCAR Cup Series.
+Apollo Automation Pulse (formerly Game Day Scoreboard) is a standalone scoreboard made for the [Apollo M-1 LED Matrix](https://apolloautomation.com/products/m-1-led-matrix). The panel and its hotspot shorten the name to Apollo Pulse. It can also run on [other HUB75 boards you build yourself](https://apolloautomation.github.io/gameday-scoreboard-main/diy/). Install it from your browser, join it to Wi-Fi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, minor league baseball (Triple-A to Single-A, read from MLB's own stats API, since ESPN doesn't carry it), the NBA, the WNBA, men's college basketball, the NHL, the AHL and the ECHL (read from HockeyTech, the stats service those leagues use), MLS, the Premier League, golf's PGA Tour and LPGA Tour, Formula 1 and the NASCAR Cup Series.
 
-Watch the [full demo](https://apolloautomation.github.io/gameday-scoreboard-main/) on the installer page. The docs cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board. They're published at [the site's /docs/](https://apolloautomation.github.io/gameday-scoreboard-main/docs/), and their source is [in this repo](docs/wiki/src/content/docs/).
-
-If you already use Home Assistant and want room lighting to celebrate too, [gameday-matrix](https://github.com/bharvey88/gameday-matrix) does the same thing through a blueprint.
+Watch the [full demo](https://apolloautomation.github.io/gameday-scoreboard-main/) on the project's site. The docs cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board. They're published at [the site's /docs/](https://apolloautomation.github.io/gameday-scoreboard-main/docs/), and their source is [in this repo](docs/wiki/src/content/docs/).
 
 ## What it does
 
@@ -34,12 +34,12 @@ If you already use Home Assistant and want room lighting to celebrate too, [game
 - Other displays in place of the scoreboard: F1 (the running order during a session, then the next session's countdown, the circuit, the weather there, both championships and the last race), Stocks & Crypto (up to eight stocks, funds, indexes or coins with their logos, the day's change and chart, the charted one's logo big beside it), the Flight Tracker (the planes flying near a spot you pick, with the airline's logo and a picture of each plane in its airline's color, flying over a small drawn landscape under a sky that follows the time of day and the weather at your home) and Weather (the weather at the same home: now, the next hours and days, an animated radar, air quality and the National Weather Service's alerts, with an optional switch that puts warnings in every display's ticker). On two rows of two, a Full screen switch lets any of them fill all four panels with bigger 128x128 layouts, and on three or four panels in a row the whole row. None needs an account or a key. Stocks & Crypto, the Flight Tracker, Weather's forecast and radar and F1's schedule and weather fall back to a backup source on their own; F1's running order waits for ESPN
 - A device page that mirrors the panel, celebrates with it, lists the next three games in football, soccer, minor league baseball, the AHL and the ECHL, and holds every setting
 - Up to 16 favorite teams from any league (not the golf tours or racing series, which can't be favorites yet), cycling through the ones playing today, with the first four on a WizMote remote's numbered buttons
-- Updates itself over WiFi from the device page when a new release is out, or on its own between 3 and 5 AM if you turn on Install updates automatically
-- Adapts to one 64x64 panel (logos side by side, stacked scores), one 128x64 panel or two to four 64x64 side by side (logos at the edges, big scores, records and pips in the middle), or four 64x64 in two rows of two (the board on top, the time and a bigger ticker underneath); one firmware, the layout is a setting. Three or four panels and two rows of two can show a second area beside the board: the clock, today's scores, a second team's game, other live games or one of the other displays
+- Updates itself over Wi-Fi from the device page when a new release is out, or on its own between 3 and 5 AM if you turn on Install updates automatically
+- Adapts to one 64x64 panel (logos side by side, stacked scores), one 128x64 panel or two to four 64x64 side by side (logos at the edges with records and pips under them, big scores between), or four 64x64 in two rows of two (the board on top, the time and a bigger ticker underneath); one firmware, the layout is a setting. Three or four panels and two rows of two can show a second area beside the board: the clock, today's scores, a second team's game, other live games or one of the other displays
 
 ## Hardware
 
-Building your own? [Runs on your own panel](https://apolloautomation.github.io/gameday-scoreboard-main/diy/) lists the boards and panels it runs on, how to wire a bare ESP32-S3, and what differs from a Game Day Scoreboard.
+Building your own? [Runs on your own panel](https://apolloautomation.github.io/gameday-scoreboard-main/diy/) lists the boards and panels it runs on, how to wire a bare ESP32-S3, and what you take on yourself.
 
 - The [Apollo Automation M-1 LED Matrix](https://apolloautomation.com/products/m-1-led-matrix) (Rev6), or any ESP32-S3 HUB75 controller on the [MoonHub75](https://github.com/MoonModules/Hardware/tree/main/MOONHUB75) pinout, with 16MB flash, octal PSRAM, and a button on GPIO0 (build `gameday.yaml`). The M-1 Rev6 uses the MoonHub75 pinout, microphone and button pins; the M-1 Rev4 uses other pins and needs its own build
 - The scoreboard75 controller board (build `gameday-scoreboard75.yaml`)
@@ -53,13 +53,17 @@ The MoonHub75 pinout, which the M-1 Rev6 shares, under the names ESPHome uses (t
 
 ## Install
 
-1. On an Apollo M-1, open the [Apollo installer for the M-1](https://install.apolloautomation.com/#/m-1), pick **Game Day Scoreboard (Rev6 only)**, plug the controller in over USB and click **Connect & Install**. On a scoreboard75 controller board, or another controller on the MoonHub75 pinout, open the [installer page](https://apolloautomation.github.io/gameday-scoreboard-main/) and click your controller: **Apollo M-1, one 64x64 panel**, **Apollo M-1, 128x64** or **scoreboard75 controller board**, then plug it in and click Install. The panel choice sets the layout of the first boot; you can change it on the device page later.
-2. Enter your WiFi details in the dialog that follows the install. If you skip it, the panel starts a hotspot named Apollo Pulse plus six letters and numbers, like Apollo Pulse 2f6a70 (Game Day 2f6a70 on older firmware), and shows its name and a QR code for it. Point any iPhone or Android camera at the code to join the hotspot, or join it by name from any phone or laptop, and a setup page opens.
-3. Once it's on WiFi the panel's QR code opens its own page by IP address, and the panel shows the page's `gameday-xxxxxx.local` name. Scan the code, or open that name on your phone or computer on the same WiFi, and pick your team there, or add the panel to Home Assistant (below). Until you pick a team or a mode, from that page or Home Assistant, the ticker asks you to and gives the panel's IP address for phones that can't resolve `.local` names. Holding the controller's boot button for 1.5 seconds shows the name and the IP address again any time.
+A new Apollo M-1 comes with WLED. The step-by-step guide, with its own troubleshooting and questions, is [Install Apollo Pulse on your M-1](https://apolloautomation.github.io/gameday-scoreboard-main/docs/get-started/install-firmware/). In short:
+
+1. On an Apollo M-1, open the [Apollo installer for the M-1](https://install.apolloautomation.com/#/m-1) in Chrome or Edge on a computer, pick **Apollo Automation Pulse (formerly Game Day Scoreboard, Rev6 only)**, plug the controller in with a USB-C cable that carries data, click **Connect & Install**, pick the port, then **Install Apollo Automation Pulse** and **Install**. On a board you built, on the MoonHub75 pinout or the scoreboard75 controller board, use **Other boards you built** on the [project's site](https://apolloautomation.github.io/gameday-scoreboard-main/#other-boards) and click your board: **A board on the MoonHub75 pinout, one 64x64 panel**, **A board on the MoonHub75 pinout, 128x64** or **scoreboard75 controller board**, then plug it in and click Install. The panel choice sets the layout of the first boot; you can change it on the device page later.
+2. After **Installation complete!**, click **Next**, pick your network and click **Connect**, then **Visit Device** to open the panel's page. If you skip it, the panel starts a hotspot named Apollo Pulse plus six letters and numbers, like Apollo Pulse 2f6a70, and shows its name. Join it from any phone or laptop and a setup page opens; the QR code on the panel, or `192.168.4.1`, opens it too. See [Connect your panel to Wi-Fi](https://apolloautomation.github.io/gameday-scoreboard-main/docs/get-started/setup/).
+3. Once it's on Wi-Fi the panel shows its IP address and a QR code that opens its own page there, each time it starts. Scan the code, or type the address (or `http://gameday-xxxxxx.local`) into a browser on the same Wi-Fi, and pick your team there, or add the panel to Home Assistant (below). Until you pick a team or a mode, from that page or Home Assistant, the ticker asks you to and gives the panel's IP address. Holding the controller's boot button for about 2 seconds shows the address and the code again any time.
+
+Installer can't find the controller? See [Troubleshooting the install](https://apolloautomation.github.io/gameday-scoreboard-main/docs/get-started/install-firmware/#troubleshooting-the-install). To put WLED back, see [Going back to WLED](https://apolloautomation.github.io/gameday-scoreboard-main/docs/get-started/back-to-wled/).
 
 From the first Apollo Automation release on, the project's site at that address has the installers and the demo, the DIY, support and changelog pages, and the update feed the panels read, and the [docs](https://apolloautomation.github.io/gameday-scoreboard-main/docs/) under it at `/docs/`.
 
-A phone's camera and browser are enough to set a panel up. The QR code is the hotspot's Wi-Fi code whenever the panel is off WiFi and its hotspot is up, during setup and a few minutes into an outage, so a new router or password is fixed the same way. None of it needs the Game Day app, a separate project that Apollo Automation does not maintain, which may not find panels running this firmware; the hotspot and the device page do everything it does.
+A phone's camera and browser are enough to set a panel up. The QR code is the hotspot's Wi-Fi code whenever the panel is off Wi-Fi and its hotspot is up, during setup and a few minutes into an outage, so a new router or password is fixed the same way.
 
 Team changes take effect immediately and survive reboots. Wrong panel size? Click the matching picture in the Setup card. Nothing needs reflashing to change teams or layouts.
 
@@ -77,7 +81,7 @@ The device serves its own page: a live board that mirrors the panel (logos, scor
 | Favorites | Up to 16 teams in priority order. "Only today's games" keeps the playlist to the favorites playing today. The first four are the numbered buttons on a WizMote remote |
 | Remote | Pair a WizMote: turn discovery on, press any button on the remote. ON/OFF, brightness and NIGHT buttons control the panel |
 | Panels | One 64x64 panel, one 128x64 panel or two 64x64 side by side, three or four wide, or two rows of two (with how the rows are mounted). Changing it restarts the device after a confirm |
-| Firmware / Check for updates | The device checks this project's releases every 6 hours; an Install button appears on the page when a newer version exists and updates over WiFi |
+| Firmware / Check for updates | The device checks this project's releases every 6 hours; an Install button appears on the page when a newer version exists and updates over Wi-Fi |
 | Install updates automatically | Off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows |
 | Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, and the scoreboard, the clock page or another display: F1, Stocks & Crypto, Flight Tracker or Weather |
 | Refresh scores, Reboot | Re-fetch right away, restart |
@@ -126,7 +130,13 @@ be exposed to the internet, so do not forward a port to it.
 
 ## Contributing
 
-Contributions are welcome: bug reports from game days, test fixtures from odd games, builds for new boards and fixes to the device page. [CONTRIBUTING.md](CONTRIBUTING.md#where-help-is-wanted) says where help is wanted and how to build and test. Docs changes go in `docs/wiki` alongside the code they describe.
+Contributions are welcome: bug reports from live games, test fixtures from odd games, builds for new boards and fixes to the device page. [CONTRIBUTING.md](CONTRIBUTING.md#where-help-is-wanted) says where help is wanted and how to build and test. Docs changes go in `docs/wiki` alongside the code they describe.
+
+## Credits and thanks
+
+- Apollo Automation maintains the project.
+- Thank you to Brandon Harvey, who started the project this firmware grew from and released it under the MIT license (see [LICENSE](LICENSE)).
+- It is built on [hub75-studio](https://github.com/pavlov-net/hub75-studio)'s LVGL pages and controller packages, and on the attribute model of the [ha-teamtracker](https://github.com/vasqued2/ha-teamtracker) integration. Thanks to both projects.
 
 ## License
 

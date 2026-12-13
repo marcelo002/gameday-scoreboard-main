@@ -67,7 +67,7 @@ inline const char *display_name(Display d) {
     case Display::LAUNCHES:
       return "Rocket Launches";
     default:
-      return "Game Day";
+      return "Scoreboard";
   }
 }
 

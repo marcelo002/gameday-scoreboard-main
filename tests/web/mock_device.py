@@ -256,7 +256,7 @@ def set_keys():
 def display_doc(d):
     """rebuild_state_()'s entry in displays for Display d."""
     name = next(n for n, i in DISPLAY_IDS.items() if int(i) == d)
-    return {"id": d, "key": DISPLAY_KEYS.get(name, "gameday"), "name": DISPLAY_NAMES.get(name, "Game Day"),
+    return {"id": d, "key": DISPLAY_KEYS.get(name, "gameday"), "name": DISPLAY_NAMES.get(name, "Scoreboard"),
             "split": SPLIT_GAMEDAY + d}
 
 
@@ -705,7 +705,7 @@ def split_doc():
     now = SPLIT_NOW.get(show, "")
     if show == 2 and not STATE.get("splitteam"):
         now = "clock"
-    # Game Day or a display the main board isn't showing
+    # The scoreboard or a display the main board isn't showing
     if show >= SPLIT_GAMEDAY:
         d = show - SPLIT_GAMEDAY
         now = "game" if d == 0 and STATE.get("display", 0) != 0 else \
@@ -1465,7 +1465,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         try:
-            ping = {"title": "Game Day Scoreboard", "comment": STATE["version"]}
+            ping = {"title": "Apollo Automation Pulse 2f6a70", "comment": STATE["version"]}
             self.wfile.write(("retry: 30000\nevent: ping\ndata: " + json.dumps(ping) + "\n\n").encode())
             for e in ENTITIES:
                 self.wfile.write(("event: state\ndata: " + json.dumps(e) + "\n\n").encode())

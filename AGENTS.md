@@ -9,7 +9,7 @@ follows games by itself, from ESPN's public site API, for minor league
 baseball MLB's public stats API (statsapi.mlb.com), and for the AHL and the
 ECHL HockeyTech's feed (lscluster.hockeytech.com), plus NHL power plays
 from NHL.com's scores (api-web.nhle.com, `fetch_power_play_`), and serves
-its own settings page. Apollo Automation maintains this fork of it at
+its own settings page. Apollo Automation maintains this project at
 github.com/ApolloAutomation/gameday-scoreboard-main. CONTRIBUTING.md has
 the same ground for people; this file is the short version.
 
@@ -25,7 +25,7 @@ the same ground for people; this file is the short version.
   add the scripted demo (`firmware/pages/demo.yaml`) for test builds; they
   are never released.
 - `firmware/gameday-bar.yaml` and `firmware/gameday-scoreboard75-bar.yaml`
-  are the bar builds, for the free panels in bars: the same firmware plus
+  are the bar builds, for panels in bars: the same firmware plus
   `firmware/pages/bar.yaml`, which reads the beta channel
   (`firmware/beta/<variant>/` on the project's site, the `site_base`
   substitution in `firmware/gameday-common.yaml`) and installs from it on
@@ -114,6 +114,25 @@ the same ground for people; this file is the short version.
   10% headroom (at least 1 KB).
 - Device page tests: in `tests/web`, `npm ci` and
   `npx playwright install chromium` once, then `npm test`.
+- Docs media (the panel pictures and page screenshots under
+  `docs/wiki/src/assets/panel` and `page`, listed in
+  `docs/wiki/src/assets/media.json`) are generated; regenerate them rather
+  than editing them by hand:
+  - `make -C tests review REVIEW_DIR=<r> REVIEW_FONTS=<spleen BDFs>` draws
+    the canvas screens (plays, Field view, start-up and setup, weather, F1,
+    Stocks & Crypto, Flight Tracker) with the firmware's drawing code.
+  - `make -C tests board BOARD_DIR=<b> ESPHOME=<esphome 2026.10.2>` builds
+    the scoreboard page for the host with real LVGL and draws the boards,
+    splashes, clock, leaderboards, ticker and second area from the
+    fixtures. Its first run fetches components from GitHub.
+  - In `tests/web`, `SHOTS_DIR=<s> npm run shots` screenshots the device
+    page against the mock (system Chrome when Playwright has none;
+    `MOCK_PORT` if 8792 is busy). `npm test` never runs these.
+  - `python3 scripts/docs_media.py --review-dir <r> --board-dir <b>
+    --shots-dir <s>` picks the files in its `MEDIA` table, makes them
+    small, removes ones the table no longer names and rewrites
+    `media.json`; `--post-dir <dir>` also writes MP4s and 2x stills for
+    social posts. Needs ffmpeg and Pillow. Look at every file it writes.
 - After editing `firmware/web/app.js`, `app.css` or `demo.js`, run
   `python3 scripts/build_web.py` and commit `bundle.js` and `bundle-demo.js`.
   CI fails if either is stale.
