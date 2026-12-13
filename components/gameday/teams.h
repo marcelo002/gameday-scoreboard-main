@@ -955,6 +955,9 @@ inline constexpr Team kTeams[] = {
     {League::UCL, 134, "VFB", "VfB Stuttgart", 0},
     {League::UCL, 510, "VFK", "Viking FK", 0},
     {League::UCL, 102, "VIL", "Villarreal", 0},
+    {League::INTL, 206, "CAN", "Canada", 0},
+    {League::INTL, 203, "MEX", "Mexico", 0},
+    {League::INTL, 660, "USA", "United States", 0},
 };
 
 constexpr size_t kTeamCount = sizeof(kTeams) / sizeof(kTeams[0]);

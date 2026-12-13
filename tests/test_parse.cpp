@@ -3309,6 +3309,15 @@ static void test_soccer_cups() {
   CHECK_EQ(league_cup_count(League::MLS), (size_t) 1);
   CHECK_EQ(league_cup_count(League::NFL), (size_t) 0);
   CHECK_EQ(league_cup_count(League::MLB), (size_t) 0);
+  // National teams: friendlies first, then every tournament.
+  CHECK_EQ(league_cup_count(League::INTL), (size_t) 4);
+  CHECK_EQ(team_url(League::INTL, 660),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.friendly/teams/660"));
+  CHECK_EQ(team_url(League::INTL, 660, league_cup(League::INTL, 3)),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/concacaf.nations.league/teams/660"));
+  CHECK_EQ(std::string(league_cup(League::INTL, 0)), std::string("fifa.world"));
+  CHECK_EQ(team_logo_url(League::INTL, 660, "USA"),
+           std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500-dark/usa.png&w=64&h=64"));
 
   std::vector<Schedule> comps(4);
   CHECK(parse_team_str(slurp("fixtures/team_epl_ars.json"), comps[0]));
