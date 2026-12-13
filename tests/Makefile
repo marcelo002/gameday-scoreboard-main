@@ -17,9 +17,15 @@ all: build/test_parse build/test_networks
 TESTS = test_parse.cpp golden_football.cpp test_set.cpp test_alerts.cpp test_bets.cpp test_watch.cpp test_players.cpp test_mlbstats.cpp test_hockeytech.cpp test_split.cpp test_layout.cpp test_props.cpp test_apps.cpp test_f1.cpp test_app_f1.cpp test_markets.cpp test_markets_app.cpp test_flights.cpp test_plane_art.cpp test_logo_decode.cpp test_pictures.cpp test_field.cpp test_weather.cpp test_app_polls.cpp test_request_size.cpp test_landmarks.cpp test_sky.cpp test_boot_brand.cpp test_ticker.cpp test_live_parts.cpp test_ha_pages.cpp test_launches.cpp test_calendar.cpp
 SRCS = $(TESTS) ../components/gameday/espn_parse.cpp ../components/gameday/box_score.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_golf.cpp ../components/gameday/sport_racing.cpp ../components/gameday/source_mlbstats.cpp ../components/gameday/source_hockeytech.cpp ../components/gameday/f1.cpp ../components/gameday/f1_parse.cpp ../components/gameday/app_f1.cpp ../components/gameday/source_markets.cpp ../components/gameday/app_markets.cpp ../components/gameday/flights.cpp ../components/gameday/app_flights.cpp ../components/gameday/plane_art.cpp ../components/gameday/scene.cpp ../components/gameday/field.cpp ../components/gameday/weather.cpp ../components/gameday/weather_art.cpp ../components/gameday/app_weather.cpp ../components/gameday/landmarks.cpp ../components/gameday/sky.cpp ../components/gameday/ha_pages.cpp ../components/gameday/launches.cpp ../components/gameday/app_launches.cpp ../components/gameday/calendar.cpp
 
-build/test_parse: $(SRCS) $(wildcard ../components/gameday/*.h) $(wildcard ../components/crash_report/*.h) ../components/panel_layout/layouts.h
+# The connect card's QR encoder, in C
+QR_OBJ = build/qrcodegen.o
+$(QR_OBJ): ../components/gameday/qrcodegen.c ../components/gameday/qrcodegen.h
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS)
+	$(CC) -O1 -Wall -Wextra -c $< -o $@
+
+build/test_parse: $(SRCS) $(QR_OBJ) $(wildcard ../components/gameday/*.h) $(wildcard ../components/crash_report/*.h) ../components/panel_layout/layouts.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $(SRCS) $(QR_OBJ) -o $@ $(LDFLAGS)
 
 build/test_networks: test_networks.cpp ../components/saved_networks/network_list.h
 	@mkdir -p build
@@ -35,17 +41,46 @@ build/replay: replay.cpp $(filter-out $(TESTS),$(SRCS)) $(wildcard ../components
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) replay.cpp $(filter-out $(TESTS),$(SRCS)) -o $@ $(LDFLAGS)
 
-# Not part of `all`: review GIFs and radar map PNGs
+# Not part of `all`: review images of the panel's screens
 #   make review            writes build/review/*.gif and *.png (REVIEW_DIR to move it)
 #   REVIEW_FONTS=<dir>     spleen BDFs: labels drawn as on the panel
+#   REVIEW_ONLY=<kind>     one kind: field, map, planes, wide, ticker, sky,
+#                          flights, boot, weather, f1, markets, or a play
 REVIEW_DIR ?= build/review
-review: build/review_gifs
+REVIEW_BIN = build/review_gifs
+REVIEW_HDRS = gif_write.h png_write.h scene_render.h field_render.h review_field.h review_map.h review_ticker.h \
+	ticker_render.h land_set.h boot_render.h review_boot.h review_apps.h
+review: $(REVIEW_BIN)
 	@mkdir -p $(REVIEW_DIR)
-	./build/review_gifs $(REVIEW_DIR)
+	./$(REVIEW_BIN) $(REVIEW_DIR) $(REVIEW_ONLY)
 
-build/review_gifs: review.cpp gif_write.h png_write.h scene_render.h field_render.h review_field.h review_map.h review_ticker.h ticker_render.h land_set.h $(filter-out $(TESTS),$(SRCS)) $(wildcard ../components/gameday/*.h)
+$(REVIEW_BIN): review.cpp $(REVIEW_HDRS) $(QR_OBJ) $(filter-out $(TESTS),$(SRCS)) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) review.cpp $(filter-out $(TESTS),$(SRCS)) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) review.cpp $(QR_OBJ) $(filter-out $(TESTS),$(SRCS)) -o $@ $(LDFLAGS)
+
+# Not part of `all`: the scoreboard page as the panel draws it. An ESPHome
+# host build of firmware/pages/gameday-live.yaml with real LVGL, the
+# firmware's fonts and its board_draw and area_draw, fed from fixtures/
+# (board_host/make_config.py says what stands in for the panel). Writes
+# <shot>_<w>x<h>.png, or .gif for an animated shot, 4x with LED gaps.
+# Needs ESPHome (the version build.yml pins) and network for its first run.
+#   make board                     every shot at every size into build/board
+#   BOARD_DIR=<dir>                somewhere else
+#   BOARD_SHOTS="football clock"   some shots; BOARD_SIZES likewise
+ESPHOME ?= esphome
+BOARD_DIR ?= build/board
+BOARD_SIZES ?= 64x64 128x64 192x64 256x64 128x128
+BOARD_SHOTS ?= football football_pre baseball baseball_final basketball basketball_final hockey soccer \
+	touchdown touchdown_anim field_goal baseball_run goal clock golf racing ticker area_clock area_scores area_team
+BOARD_BIN = build/board_host/.esphome/build/board-host/.pioenvs/board-host/program
+board:
+	python3 board_host/make_config.py build/board_host
+	$(ESPHOME) compile build/board_host/board.yaml
+	@mkdir -p $(BOARD_DIR)
+	@for size in $(BOARD_SIZES); do for shot in $(BOARD_SHOTS); do \
+		BOARD_W=$${size%x*} BOARD_H=$${size#*x} BOARD_SHOT=$$shot BOARD_OUT=$(abspath $(BOARD_DIR)) \
+			./$(BOARD_BIN) || exit 1; \
+	done; done
 
 # Not part of `all`: the memory each ESPN read takes, as JSON for
 # scripts/size_budget.py (CI's budget check, firmware/budget.json).
@@ -117,13 +152,13 @@ fuzz-long:
 SANITIZE ?= address,undefined
 SAN_CXXFLAGS = -std=c++17 -O1 -g -fno-omit-frame-pointer -fsanitize=$(SANITIZE) -fno-sanitize-recover=all \
 	-D_GLIBCXX_ASSERTIONS -I../components/gameday -I.
-build/test_parse_san: $(SRCS) $(wildcard ../components/gameday/*.h) $(wildcard ../components/crash_report/*.h) ../components/panel_layout/layouts.h
+build/test_parse_san: $(SRCS) $(QR_OBJ) $(wildcard ../components/gameday/*.h) $(wildcard ../components/crash_report/*.h) ../components/panel_layout/layouts.h
 	@mkdir -p build
-	$(FUZZ_CXX) $(SAN_CXXFLAGS) $(SRCS) -o $@
+	$(FUZZ_CXX) $(SAN_CXXFLAGS) $(SRCS) $(QR_OBJ) -o $@
 
 sanitize: build/test_parse_san
 	./build/test_parse_san
 
 clean:
 	rm -rf build
-.PHONY: review all clean replay heap fuzz fuzz-long sanitize
+.PHONY: review board all clean replay heap fuzz fuzz-long sanitize

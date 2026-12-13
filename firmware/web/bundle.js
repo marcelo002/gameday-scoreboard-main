@@ -90,7 +90,7 @@ document.body.innerHTML = `
     <header class="top">
       <div class="brand">
         <div class="mark">AP</div>
-        <div><h1>Apollo Pulse<small id="devname">connecting</small></h1></div>
+        <div><h1>Apollo Automation Pulse<small id="devname">connecting</small></h1></div>
       </div>
       <div class="conn" id="conn" aria-live="polite"><i></i><span>offline</span></div>
     </header>
@@ -364,8 +364,8 @@ document.body.innerHTML = `
         <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
         <div class="sub">Startup</div>
         <div class="ctl">
-          <label>Show how to connect when the panel starts<small>After it joins Wi-Fi: a QR code that opens this page, then the page address, for about 18 seconds, or until you pick a team on a new panel. Then the IP address and .local name lead the ticker for 30 seconds. During a live game the scoreboard comes straight up, with the address in the ticker. Turn it off to go straight to the scoreboard once a team is picked. Hold the boot button any time to show the address again.</small></label>
-          <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
+          <label>Show the address when the panel starts<small>After every restart: the panel's IP address and a QR code that opens this page, for about 15 seconds (on a new panel, until you pick a team), then the address in the ticker for 30 seconds. During a live game the scoreboard comes straight up, with the address in the ticker. Your router can change the address, and this is where you'll see the new one. Hold the button about 2 seconds to see it again any time.</small></label>
+          <button class="sw" data-set="bootaddr" aria-label="Show the address when the panel starts"></button>
         </div>
         <div class="sub">Matrix</div>
         <p class="hint">Click the picture that matches yours. The panel restarts with the new layout.</p>
@@ -430,7 +430,7 @@ document.body.innerHTML = `
           <div id="nets"></div>
           <p class="hint" id="netsEmpty" hidden>No saved networks.</p>
         </div>
-        <div class="ctl" style="margin-top:8px"><label>Address</label><span class="val" id="ip"></span></div>
+        <div class="ctl" style="margin-top:8px"><label>Address<small>Your router can give the panel a new address, usually after a power cut or a router restart. The panel shows its address each time it starts, and again when you hold its button for about 2 seconds. To keep it the same, reserve it in your router's settings.</small></label><span class="val" id="ip"></span></div>
         <div class="ctl"><label>Name</label><span class="val" id="hostname"></span></div>
         <div class="sub">Diagnostics</div>
         <div id="health" hidden>
@@ -464,7 +464,7 @@ document.body.innerHTML = `
     <p class="foot">
       <span id="ver"></span><span>·</span>
       <a href="${SITE_URL}/docs/" target="_blank" rel="noopener">Help</a><span>·</span>
-      <a href="https://github.com/${REPO}" target="_blank" rel="noopener">gameday-scoreboard</a>
+      <a href="https://github.com/${REPO}" target="_blank" rel="noopener">Source code</a>
       <span>·</span><span>scores from ESPN, MLB and HockeyTech</span>
     </p>
   </div>
@@ -1151,7 +1151,7 @@ const mainDisplay = () => Number((S && S.display) || 0);
 const splitOffered = (show) => {
 const out = (S.split_at === "bottom" ? "1234" : "01234").split("").map((c) => [Number(c), ...SPLIT_CHOICES[c]]);
 if (mainDisplay() !== 0 || show === 5)
-out.push([5, "Game Day", "The scoreboard: your team's game, and what the main board would show, while the main board shows " + (displayName(mainDisplay()) || "another display") + "."]);
+out.push([5, "Scoreboard", "The scoreboard: your team's game, and what the main board would show, while the main board shows " + (displayName(mainDisplay()) || "another display") + "."]);
 for (const d of otherDisplays())
 out.push([d.split, d.name, d.name + ", while the main board shows something else. The clock when the main board shows it too."]);
 return out;
@@ -1192,7 +1192,7 @@ let line = "";
 if (now === "live") line = n === 1 ? "Showing the one other live game." : "Rotating " + n + " live games.";
 else if (now === "team") line = "Showing " + (t ? t.abbr : "the second team") + "'s game.";
 else if (now === "scores") line = show === 1 ? "No other live games: showing today's scores." : "Showing today's scores.";
-else if (now === "game") line = "Showing Game Day.";
+else if (now === "game") line = "Showing the scoreboard.";
 else if (now === "detail") line = "Showing your game's details.";
 else if (show > 5 && now && now !== "clock" && now !== "date") line = "Showing " + (displayName(show - 5) || now) + ".";
 else if (now === "clock" || now === "date") {
@@ -1202,7 +1202,7 @@ line = show === 2 && !t ? "Pick a team for it."
 : show === 3 ? "No scores yet: showing the clock."
 : "";
 if (now === "date" && show === 4) line = "The main board has the time, so this shows the date.";
-if (show === 5) line = "The main board shows Game Day, so this shows the clock.";
+if (show === 5) line = "The main board shows the scoreboard, so this shows the clock.";
 if (show > 5) line = mainDisplay() === show - 5 ? "The main board shows " + displayName(show - 5) + ", so this shows the clock."
 : "Showing the clock: the night hours, or nothing to show yet.";
 }
@@ -1380,7 +1380,8 @@ $("#autoupdRow").hidden = S.autoupd === undefined;
 $("#betaRow").hidden = S.beta === undefined;
 if (!fwChecking && fwInputs() !== fwDrawn && ents[byName["Firmware"]]) renderUpdate(ents[byName["Firmware"]]);
 $("#barRow").hidden = !S.bar;
-if (S.bar) {
+$("#barReport").hidden = !(S.bar && S.bar.report);
+if (S.bar && S.bar.report) {
 const who = S.name || "this panel";
 $("#barReport").href = "mailto:" + S.bar.report + "?subject=" + encodeURIComponent("Bar panel " + who) +
 "&body=" + encodeURIComponent("Panel: " + who + "\nWhat's wrong:\n");

@@ -1,5 +1,5 @@
 blueprint:
-  name: Send today's calendar to the Game Day Scoreboard
+  name: Send today's calendar to the Apollo Automation Pulse
   description: >-
     Sends today's events from the calendars you pick to the panel's Calendar
     page, each in its calendar's color, with the next event after today for

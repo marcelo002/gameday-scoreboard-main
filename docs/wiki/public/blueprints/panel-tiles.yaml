@@ -1,5 +1,5 @@
 blueprint:
-  name: Keep the Game Day Scoreboard's tiles up to date
+  name: Keep the Apollo Automation Pulse's tiles up to date
   description: >-
     Shows up to four entities on the panel's Home Assistant page, each with a
     label, and sends them again whenever one changes, when Home Assistant

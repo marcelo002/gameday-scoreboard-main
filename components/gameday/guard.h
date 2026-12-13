@@ -10,7 +10,7 @@
 // Power: a brownout restart (the supply dipped below what the chip needs) is
 // counted in flash. Two in a row, with no settled run in between, means the
 // brick can't carry the panel, so the brightness stays capped at kPowerCap
-// until the owner clears it from the device page or the app.
+// until the owner clears it from the device page.
 #pragma once
 
 #include <cmath>
@@ -118,6 +118,13 @@ inline bool power_log_clear(PowerLog &log) {
   log.capped = 0;
   log.streak = 0;
   return true;
+}
+
+// A shown code's floor; never past dimming or a guard
+inline uint8_t card_brightness(uint8_t want, uint8_t owner, uint8_t floor, uint8_t heat_step, bool power_capped) {
+  if (want != owner || heat_step != 0 || power_capped || want >= floor)
+    return want;
+  return floor;
 }
 
 // The brightness to drive for the owner's setting (1 to 255).
