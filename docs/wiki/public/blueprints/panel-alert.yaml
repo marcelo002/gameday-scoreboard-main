@@ -1,5 +1,5 @@
 blueprint:
-  name: Keep an alert on the Game Day Scoreboard
+  name: Keep an alert on the Apollo Automation Pulse
   description: >-
     Puts an alert in the panel's ticker while an entity is on, like a package
     waiting or the garage door open, and takes it down when it turns off. It

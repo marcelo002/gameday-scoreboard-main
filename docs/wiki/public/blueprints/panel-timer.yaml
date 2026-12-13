@@ -1,5 +1,5 @@
 blueprint:
-  name: Show a timer on the Game Day Scoreboard
+  name: Show a timer on the Apollo Automation Pulse
   description: >-
     Counts a timer helper down on the panel while it runs, holds it while it's
     paused, shows DONE for 30 seconds when it ends, and takes it down when it's

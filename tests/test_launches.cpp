@@ -367,7 +367,7 @@ void test_app() {
   LCHECK(req.url.find("ll.thespacedevs.com") != std::string::npos);
   bool named = false;
   for (const espn::AppHeader &h : req.headers)
-    named = named || (h.name == "User-Agent" && h.value.find("GameDayScoreboard/") == 0);
+    named = named || (h.name == "User-Agent" && h.value.find("ApolloPulse/") == 0);
   LCHECK(named);
   a.apply(false, kNet);
   LCHECK(a.schedule().n == 5);
