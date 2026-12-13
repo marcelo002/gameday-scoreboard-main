@@ -63,6 +63,7 @@
     epl: { prefix: "EPL", tab: "EPL", name: "Premier League", path: "soccer/eng.1", logo: "soccer", byId: true, scan: "" },
     bund: { prefix: "BUND", tab: "BUND", name: "Bundesliga", path: "soccer/ger.1", logo: "soccer", byId: true, scan: "" },
     ucl: { prefix: "UCL", tab: "UCL", name: "Champions League", path: "soccer/uefa.champions", logo: "soccer", byId: true, scan: "" },
+    intl: { prefix: "INTL", tab: "INTL", name: "National teams", path: "soccer/fifa.friendly", logo: "countries", byId: false, scan: "" },
     nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "" },
     wnba: { prefix: "WNBA", tab: "WNBA", name: "WNBA", path: "basketball/wnba", logo: "wnba", byId: false, scan: "" },
     mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", college: true },

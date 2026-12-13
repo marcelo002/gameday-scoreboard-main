@@ -90,6 +90,8 @@ Soccer clubs are followed into their cup competitions too: Premier League clubs 
 A **BUND** tab adds every Bundesliga club, after **EPL**. You can follow one as your team, add it to your favorites or pick the Bundesliga in **Live games**. Bundesliga clubs are followed into the Champions League, Europa League and Conference League too, and a club's place in the table reads like "2nd BUND". In Home Assistant the clubs show up as "BUND: Bayern Munich" and so on.
 
 A **UCL** tab, after **BUND**, lists this season's Champions League clubs, from every league. A club there follows its Champions League games only; pick it from its own league's tab to follow every game it plays. In Home Assistant they show up as "UCL: Real Madrid" and so on.
+
+An **INTL** tab, after **UCL**, lists men's national teams: the United States, Mexico and Canada. A national team is followed through friendlies, the World Cup, World Cup qualifying, the Gold Cup and the CONCACAF Nations League, whichever match comes first. In Home Assistant they show up as "INTL: United States" and so on.
 :::
 
 Each sport has its own board. Golf's is a tournament's leaderboard, and racing's is a session's order. See [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/), [Soccer](/using/soccer/), [Golf](/using/golf/) and [Racing](/using/racing/). Minor league baseball and the AHL and ECHL get their sport's board too.

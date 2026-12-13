@@ -114,7 +114,7 @@ Tap **Change team** to open the team chooser. It has a search box and a **Close*
 </figure>
 
 :::note[Coming in the next release]
-A **BUND** tab, the Bundesliga, comes after **EPL**, then a **UCL** tab, the Champions League.
+A **BUND** tab, the Bundesliga, comes after **EPL**, then a **UCL** tab, the Champions League, and an **INTL** tab, men's national teams.
 :::
 
 The first tab, **On now**, lists today's games in every league except golf, racing, the AHL and the ECHL, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Its minor league games come from MLB's stats service. HockeyTech's feed doesn't answer your browser, so AHL and ECHL games aren't in it. Tap the side you want to follow. The chooser opens on **On now** when a game is live, and on your team's league otherwise. It opens within a second, even when ESPN or MLB is slow to answer your browser: if today's games haven't come in by then, it opens on your team's league, and **On now** lists them when they do. A league that hasn't answered in 5 seconds is left out of **On now**.

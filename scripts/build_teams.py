@@ -19,6 +19,10 @@ conference id.
 Men's college basketball's team list is Division I only, but it can trail a
 school that just finished moving up; see mcbb_teams().
 
+Men's national teams (INTL) are a fixed list, NATIONAL_TEAMS: ESPN's
+friendly team list holds every country, and the cups the panel follows them
+into (kCups in leagues.h) are CONCACAF's.
+
 A golf tour (PGA, LPGA) is followed like a team: its one row is the tour
 itself, with ESPN's league id as the team id; see golf_tour(). A racing
 series (F1, the NASCAR Cup Series) is the same; see racing_series().
@@ -82,7 +86,10 @@ HT_LOGO_MAX = 120 * 1024
 # Fewest teams a fresh list may have before the run is treated as a bad read.
 MIN_TEAMS = {"NFL": 32, "NCAA": 120, "MLB": 30, "NBA": 30, "NHL": 32, "WNBA": 13, "MLS": 29, "EPL": 20, "MCBB": 350,
              "PGA": 1, "LPGA": 1, "F1": 1, "NASCAR": 1, "MILB": 120, "AHL": 30, "ECHL": 25, "BUND": 18,
-             "UCL": 32}
+             "UCL": 32, "INTL": 1}
+
+# CONCACAF men's national teams: (ESPN team id, abbreviation, name).
+NATIONAL_TEAMS = [(660, "USA", "United States"), (203, "MEX", "Mexico"), (206, "CAN", "Canada")]
 
 # A golf tour is followed like a team: one row, ESPN's league id as the id.
 # ESPN calls the LPGA "Ladies Pro Golf Association"; the panel says "LPGA Tour".
@@ -301,6 +308,8 @@ def main():
             fresh = nfl_teams()
         elif lg == "NCAA":
             fresh = ncaa_teams()
+        elif lg == "INTL":
+            fresh = [(lg, tid, abbr, name, 0) for tid, abbr, name in NATIONAL_TEAMS]
         elif lg == "MCBB":
             fresh = mcbb_teams(paths[lg])
         elif paths[lg].startswith("golf/"):

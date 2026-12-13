@@ -13,7 +13,7 @@ namespace espn {
 // Saved in prefs and the boot cache: append, never renumber.
 enum class League : uint8_t { NFL = 0, NCAA = 1, NBA = 2, NHL = 3, MLB = 4, WNBA = 5, MLS = 6, EPL = 7, MCBB = 8,
                               PGA = 9, LPGA = 10, F1 = 11, NASCAR = 12, MILB = 13, AHL = 14, ECHL = 15,
-                              BUND = 16, UCL = 17 };
+                              BUND = 16, UCL = 17, INTL = 18 };
 
 enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, GOLF = 5,
                              RACING = 6 };
@@ -77,6 +77,9 @@ inline constexpr LeagueInfo kLeagues[] = {
     {League::BUND, "bund", "soccer/ger.1", "BUND", "soccer", Sport::SOCCER, true, true, true, 30},
     // The Champions League: this season's clubs, from every league.
     {League::UCL, "ucl", "soccer/uefa.champions", "UCL", "soccer", Sport::SOCCER, true, true, true, 30},
+    // Men's national teams: friendlies, then their tournaments as cups.
+    // Flag logos are named by abbreviation (countries/500/usa.png).
+    {League::INTL, "intl", "soccer/fifa.friendly", "INTL", "countries", Sport::SOCCER, true, true, false, 30},
 };
 
 constexpr size_t kLeagueCount = sizeof(kLeagues) / sizeof(kLeagues[0]);
@@ -168,6 +171,10 @@ constexpr CupInfo kCups[] = {
     {"uefa.champions", League::BUND},
     {"uefa.europa", League::BUND},
     {"uefa.europa.conf", League::BUND},
+    {"fifa.world", League::INTL},
+    {"fifa.worldq.concacaf", League::INTL},
+    {"concacaf.gold", League::INTL},
+    {"concacaf.nations.league", League::INTL},
 };
 
 // The n-th cup of a league (0-based), nullptr past the last one.
