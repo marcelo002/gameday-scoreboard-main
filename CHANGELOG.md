@@ -15,6 +15,31 @@ bullet, or a plain line between the heading and the bullets when a release
 needs a better one. Panels link to their release's section there. It starts
 at v2026.10.1, the first release from Apollo Automation.
 
+## v2026.12.3
+
+Golf and NASCAR have displays of their own, with animations, and Creator Stats shows the counts of your own YouTube, Bluesky, Mastodon and GitHub accounts.
+
+- Golf and NASCAR are displays of their own, like F1: a golf tour's leaderboard or NASCAR's running order on the main board, filling the panel, or in the second area, whatever team you follow. Your team stays as it is. See [Golf](https://apolloautomation.github.io/gameday-scoreboard-main/docs/using/golf/#the-golf-display) and [Racing](https://apolloautomation.github.io/gameday-scoreboard-main/docs/using/racing/#the-nascar-display).
+- The device page has an **On the panel** row at the top of Quick settings, with a button for each display: **Scoreboard**, **F1**, **Stocks & Crypto**, **Flight Tracker**, **Weather**, **Golf**, **NASCAR** and **Creator Stats**. A tap puts it on the panel at once, from the Clock page too. See [On the panel](https://apolloautomation.github.io/gameday-scoreboard-main/docs/using/device-page/#on-the-panel).
+- The **Golf** card picks the tour, and the **Golf** and **NASCAR** cards each follow up to four golfers or drivers, found by name, who show on the panel wherever they stand. The team chooser's **Golf** and **Racing** tabs point to these cards.
+- Golf plays a short scene across the panel for a new leader, a birdie by a golfer you follow and the winner, and NASCAR for a new leader and the winner. Where the cards leave room, a small green with a waving flag or an oval with cars drafting round fills it.
+- Each card has an **Animations** switch, on to start, and **Try it** buttons that play each scene now as a sample.
+- Creator Stats shows up to six of your own YouTube, Bluesky, Mastodon and GitHub accounts, one at a time, with their subscribers, followers or stars, on the main board or in the second area. Add them in the **Creator Stats** card; a link copied from your browser works. See [Creator Stats](https://apolloautomation.github.io/gameday-scoreboard-main/docs/using/creator-stats/).
+- Bluesky, Mastodon and GitHub need no account or key. YouTube needs a free key of your own from Google, and the card walks you through getting one. The panel reads the counts only while Creator Stats is up, and checks a new account once.
+- Your YouTube key is kept on the panel. The device page shows only its last 4 characters, but the panel trusts your home network on purpose, with no password on its device page, so someone on your home network could get at the key. Use a key made only for the panel and limited to YouTube Data API v3. **Remove** deletes it from the panel. See [Privacy](https://apolloautomation.github.io/gameday-scoreboard-main/docs/using/creator-stats/#privacy).
+- Updating keeps your team, favorites and every other setting.
+
+## v2026.12.2
+
+Can it run DOOM? On an Apollo M-1, yes: a button in Home Assistant starts Pulse Arcade.
+
+- The Apollo M-1's firmware has a **Can it run DOOM?** button in Home Assistant, in the panel's Configuration card. It starts Pulse Arcade, a separate open-source firmware that plays the free Freedoom game on the panel. See [Can it run DOOM?](https://apolloautomation.github.io/gameday-scoreboard-main/docs/using/arcade/).
+- The first press downloads the arcade, about 5 MB, checks it and restarts into it. That takes a minute or so. Later presses start it at once, until a firmware update reuses the space.
+- Play with an Xbox Wireless Controller over Bluetooth: left stick moves, right stick turns, right trigger fires. Pair it each time the arcade starts.
+- To go back to the scoreboard, hold the controller's **View** button for 2 seconds, or unplug the panel and plug it back in. The arcade also goes back by itself after 10 minutes untouched. Your settings stay as they were.
+- The button won't start the arcade while an update is installing or just after one.
+- DOOM is a trademark of id Software. Pulse Arcade is not affiliated with or endorsed by id Software or ZeniMax, and ships Freedoom's game data.
+
 ## v2026.12.1
 
 The panel's setup and address screens are simpler: numbered steps, a smaller code that opens the page, and the panel's address after every restart.

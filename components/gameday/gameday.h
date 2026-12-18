@@ -64,6 +64,10 @@
 #if defined(GAMEDAY_BETA_CHANNEL) || defined(GAMEDAY_UPDATE_MIRROR)
 #include "esphome/components/http_request/update/http_request_update.h"
 #endif
+#ifdef USE_GAMEDAY_ARCADE
+#include "arcade.h"
+#include "arcade_button.h"
+#endif
 
 namespace esphome {
 namespace gameday {
@@ -83,6 +87,13 @@ enum class SelectType : uint8_t { TEAM, TIMEZONE, MODE, FAVORITE };
 static constexpr uint8_t FAV_MAX = 16;
 
 class GamedayComponent;
+
+// Arcade returns read as restarts (arcade.h)
+#ifdef USE_GAMEDAY_ARCADE
+#define GAMEDAY_RESET_REASON ::espn::arcade_start_reason((int) esp_reset_reason(), arcade_returned())
+#else
+#define GAMEDAY_RESET_REASON ((int) esp_reset_reason())
+#endif
 
 using ::espn::parse_team_ref;
 
@@ -277,6 +288,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool anim_on() const { return (this->prefs9_.flags & ALERT9_NOANIM) == 0; }
   void set_anim(bool on);
   void try_anim_(const std::string &play);
+  // A display's celebration after its read, if it may
+  void app_cue_(::espn::Display d);
   // Game board: 0 Scoreboard, 1 Field view (football)
   bool field_view() const { return this->split_prefs_.game_board == 1; }
   void set_sport_view(int view);
@@ -393,6 +406,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Marks the restart as asked for, in the boot log (health.h).
   void on_shutdown() override;
   float get_setup_priority() const override { return setup_priority::LATE; }
+#ifdef USE_GAMEDAY_ARCADE
+  // Pauses other downloads, as an install does
+  void arcade_hold(bool on);
+  http_request::HttpRequestComponent *arcade_http() { return this->http_; }
+#endif
 
   // AsyncWebHandler (HTTP task)
   bool canHandle(AsyncWebServerRequest *request) const override;
@@ -647,6 +665,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // none listed, the calendar for the next event (espn::board_next).
     bool need_board{false};
     bool board_next_ok{false};
+    // Display reading this header along; 0 none.
+    uint8_t share{0};
+    bool share_ok{false};
+    uint32_t share_gen{0};
+    int64_t share_now{0};
     // Scores rotation read, between the mode's reads.
     bool side{false};
     // For My team today: also fetch today's final.
@@ -762,7 +785,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void run_board_job_();
   void apply_board_job_(uint32_t now);
   // 1 the league's event, 0 it lists none, -1 the read failed.
-  int fetch_board_(League league, GameSnapshot &out);
+  int fetch_board_(League league, GameSnapshot &out, ::espn::App *share = nullptr, int64_t now = 0,
+                   bool *share_ok = nullptr);
+  void board_share_(Job &j);
+  void board_shared_(const Job &j);
   // The next event after after_event (a race weekend also starting no
   // earlier than after_start, its start), from this season's calendar or the
   // next one's; false when a read failed.
@@ -993,6 +1019,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool backing_off_() const {
     return this->backoff_ms_ != 0 && (millis() - this->backoff_since_ms_) < this->backoff_ms_;
   }
+  // That wait's milliseconds left; 0 none.
+  uint32_t espn_wait_left_() const {
+    const uint32_t since = millis() - this->backoff_since_ms_;
+    return this->backoff_ms_ != 0 && since < this->backoff_ms_ ? this->backoff_ms_ - since : 0;
+  }
+  void espn_refused_(uint32_t retry_after_ms);
   // Favorite teams skips that favorite until it ends.
   bool host_waiting_(League league) const {
     ::espn::Source s = ::espn::league_source(league);
@@ -1045,6 +1077,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
 
   http_request::HttpRequestComponent *http_{nullptr};
+  // Never redirects, gives up sooner (open_)
+  http_request::HttpRequestComponent *strict_http_{nullptr};
   LogoCache logos_;
   time::RealTimeClock *time_{nullptr};
   select::Select *team_select_{nullptr};
@@ -1320,7 +1354,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t full;         // 1: that display fills the panel
     uint8_t game_board;   // 1 Field view; 0, older panels too, Scoreboard
     uint8_t area_detail;  // Game details in the area; 0 off
-    uint8_t spare[6];
+    uint8_t spare[6];     // [0]: Launches renumbered
   } __attribute__((packed));
   static_assert(sizeof(SplitPrefs) == 16, "SplitPrefs keeps its size, or every setting in it resets");
   ESPPreferenceObject split_pref_;

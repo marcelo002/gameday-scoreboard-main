@@ -52,8 +52,8 @@ void test_split_area() {
   PCHECK(split_effective(0, SplitAt::RIGHT2) == SplitShow::OFF);
   PCHECK(split_effective(3, SplitAt::RIGHT1) == SplitShow::SCORES);
   // A junk byte is Off, or the clock on 2x2.
-  PCHECK(split_effective(11, SplitAt::RIGHT2) == SplitShow::OFF);
-  PCHECK(split_effective(11, SplitAt::BOTTOM) == SplitShow::CLOCK);
+  PCHECK(split_effective(200, SplitAt::RIGHT2) == SplitShow::OFF);
+  PCHECK(split_effective(200, SplitAt::BOTTOM) == SplitShow::CLOCK);
 }
 
 // Full screen: the main board's display takes the area.
@@ -518,6 +518,31 @@ void test_area_covered() {
   PCHECK(kSplashMs > kRotCardMs / 2 && kSplashMs >= recap_card_ms(RecapKind::FINAL));
 }
 
+// Every choice panels saved before still loads.
+void test_saved_choice() {
+  for (int show = 0; show <= (int) SplitShow::WEATHER; show++) {
+    PCHECK(split_saved_ok((uint8_t) show));
+    PCHECK(split_effective((uint8_t) show, SplitAt::RIGHT2) == (SplitShow) show);
+  }
+  PCHECK(!split_saved_ok((uint8_t) kSplitCount) && !split_saved_ok(255));
+}
+
+// Older fork panels saved Launches as 5 and 10.
+void test_launch_renumber() {
+  uint8_t d = 5, show = 10, mark = 0;
+  PCHECK(launch_renumber(d, show, mark));
+  PCHECK(d == (uint8_t) Display::LAUNCHES && show == (uint8_t) SplitShow::LAUNCHES && mark == kLaunchRenumbered);
+  // Only once: Golf picked later stays Golf
+  d = (uint8_t) Display::GOLF;
+  show = (uint8_t) SplitShow::GOLF;
+  PCHECK(!launch_renumber(d, show, mark));
+  PCHECK(d == (uint8_t) Display::GOLF && show == (uint8_t) SplitShow::GOLF);
+  // Other choices keep their numbers
+  uint8_t d2 = (uint8_t) Display::WEATHER, s2 = (uint8_t) SplitShow::FLIGHTS, m2 = 0;
+  PCHECK(launch_renumber(d2, s2, m2));
+  PCHECK(d2 == (uint8_t) Display::WEATHER && s2 == (uint8_t) SplitShow::FLIGHTS && m2 == kLaunchRenumbered);
+}
+
 void test_recap_one_league() {
   // A one-league scan shares the later-today cap.
   const int64_t now = 1762700000;  // a Sunday afternoon
@@ -563,6 +588,8 @@ int run_split_tests(int &total_checks) {
   test_area2_busy();
   test_area_covered();
   test_recap_one_league();
+  test_saved_choice();
+  test_launch_renumber();
   total_checks += checks;
   return failures;
 }
