@@ -51,8 +51,7 @@ void LaunchesApp::setup() {
     this->prefs_.site = 0;
   if (!lead_ok(this->prefs_.lead))
     this->prefs_.lead = 0;
-  if (!within_ok(this->prefs_.within))
-    this->prefs_.within = 0;
+  this->prefs_.within = within_days(this->prefs_.within);
 }
 
 Rules LaunchesApp::rules() const {
@@ -166,20 +165,18 @@ uint32_t LaunchesApp::off_poll_ms_(int64_t now) const {
 }
 
 uint32_t LaunchesApp::idle_poll_ms(int64_t now) const {
-  // A window needs the schedule while skipped
-  if (this->prefs_.within != 0)
-    return this->poll_ms(now);
-  return this->off_poll_ms_(now);
+  // The window needs the schedule while skipped
+  return this->poll_ms(now);
 }
 
 bool LaunchesApp::idle_skip(int64_t now) const {
-  // Never read: its turn reads, unless a window waits
+  // Never read: skipped until the idle read
   if (this->ok_at_ == 0)
-    return this->fails_ >= kNoDataFails || this->prefs_.within != 0;
+    return true;
   const int i = next_launch(this->sched_, now, this->rules());
   if (i < 0)
     return true;
-  return this->prefs_.within != 0 && this->sched_.l[i].net - now > (int64_t) this->prefs_.within * 86400;
+  return this->sched_.l[i].net - now > (int64_t) within_days(this->prefs_.within) * 86400;
 }
 
 std::string LaunchesApp::ticker_warning(int64_t now, uint32_t &color) const {
@@ -259,7 +256,7 @@ void LaunchesApp::state(JsonObject out, int64_t now) const {
   out["game"] = this->takeover_in_game();
   out["night"] = this->light_at_night();
   out["day"] = (this->prefs_.flags & kFlagDay) != 0;
-  out["within"] = this->prefs_.within;
+  out["within"] = within_days(this->prefs_.within);
   JsonArray sites = out["sites"].to<JsonArray>();
   for (int i = 0; i < kSites; i++)
     sites.add(site(i).name);

@@ -12,13 +12,16 @@ namespace launch {
 // Its set keys, nullptr-ended; tests/web/mock_device.py reads this list.
 constexpr const char *kLaunchSetKeys[] = {"lsite", "llead", "lafter", "lgo", "lgame", "lnight", "lday", "lwithin", nullptr};
 
+// Rotation window's default, in days.
+constexpr uint8_t kWithinDefault = 2;
+
 // Saved as it is: a new size resets it.
 struct Prefs {
   uint8_t site{0};   // index into site()
   uint8_t lead{0};   // countdown minutes; 0 off
   uint8_t after{0};  // liftoff page minutes; 0 default
   uint8_t flags{0};  // kFlag* bits; 0 the defaults
-  uint8_t within{0};  // rotation only within days; 0 always
+  uint8_t within{0};  // rotation window days; 0 default
   uint8_t spare[3]{};
 } __attribute__((packed));
 static_assert(sizeof(Prefs) == 8, "Prefs is saved as it is: a new size resets the launch settings");
@@ -33,7 +36,9 @@ constexpr int kAfterDefault = 5;
 inline bool lead_ok(int m) { return m == 0 || m == 10 || m == 30 || m == 60 || m == 120; }
 inline bool after_ok(int m) { return m == 2 || m == 5 || m == 10; }
 inline int after_minutes(uint8_t saved) { return after_ok(saved) ? saved : kAfterDefault; }
-inline bool within_ok(int d) { return d == 0 || d == 1 || d == 3 || d == 7 || d == 14 || d == 30; }
+inline bool within_ok(int d) { return d == 1 || d == 2 || d == 3 || d == 7; }
+// Older choices past a week become one.
+inline uint8_t within_days(uint8_t saved) { return within_ok(saved) ? saved : saved > 7 ? 7 : kWithinDefault; }
 
 // Hourly, and every 10 minutes near a liftoff.
 constexpr uint32_t kPollMs = 60 * 60 * 1000;

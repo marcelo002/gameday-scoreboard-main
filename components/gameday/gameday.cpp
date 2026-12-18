@@ -7738,13 +7738,14 @@ void GamedayComponent::draw_(const UpdateFields &f) {
   this->shown_badge_[0] = f.team_badge;
   this->shown_badge_[1] = f.opponent_badge;
 #ifdef USE_LVGL
+  // A page's own words keep the ticker's row
+  const bool row_busy = ::espn::ha_ticker_row_busy(f.texts, this->board_h_());
   // A display's warning leads the main board's ticker
   uint32_t color = 0;
-  board_ticker_lead(this->ticker_warning_(color), color);
+  board_ticker_lead(row_busy ? std::string() : this->ticker_warning_(color), color);
   // Home Assistant's alerts: words between plays, the dot always
   const auto &alerts = this->ha_.alerts();
-  const bool shown = !alerts.empty() && !this->idle_.night && !this->demo_playing_() &&
-                     !::espn::ha_ticker_row_busy(f.texts, this->board_h_());
+  const bool shown = !alerts.empty() && !this->idle_.night && !this->demo_playing_() && !row_busy;
   std::vector<TickerSpan> spans;
   std::string words;
   if (::espn::ha_alert_words(shown, f.game_state, this->ha_game_().status_name))

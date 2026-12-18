@@ -1,5 +1,6 @@
 // Rocket launches: the schedule, the page and the countdown.
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <fstream>
 #include <sstream>
@@ -289,22 +290,34 @@ void test_window() {
   espn::app_env().local = eastern;
   LaunchesApp a;
   a.setup();
-  LCHECK(a.settings().within == 0);
+  LCHECK(a.settings().within == kWithinDefault);
   LCHECK(a.set("lwithin", "5") == espn::AppSet::REFUSED && a.set("lwithin", "x") == espn::AppSet::REFUSED);
-  LCHECK(a.set("lwithin", "7") == espn::AppSet::CHANGED && a.set("lwithin", "7") == espn::AppSet::SAME);
-  // Unread with a window: skipped, read while idle
+  LCHECK(a.set("lwithin", "0") == espn::AppSet::REFUSED && a.set("lwithin", "14") == espn::AppSet::REFUSED);
+  LCHECK(a.set("lwithin", "2") == espn::AppSet::SAME);
+  // Unread: skipped, read while idle
   LCHECK(a.idle_skip(kRead) && a.idle_poll_ms(kRead) == 0);
   LCHECK(read_into(a, slurp("fixtures/launches_florida.json"), kRead));
   LCHECK(a.idle_poll_ms(kRead) == kPollMs);
   // The next Go launch is almost 9 days out
-  LCHECK(a.idle_skip(kRead) && !a.idle_skip(kNet - 7 * 86400) && !a.idle_skip(kNet - 3600));
-  LCHECK(a.set("lwithin", "14") == espn::AppSet::CHANGED && !a.idle_skip(kRead));
+  LCHECK(a.idle_skip(kRead) && a.idle_skip(kNet - 2 * 86400 - 1) && !a.idle_skip(kNet - 2 * 86400) &&
+         !a.idle_skip(kNet - 3600));
+  LCHECK(a.set("lwithin", "7") == espn::AppSet::CHANGED && a.idle_skip(kRead) && !a.idle_skip(kNet - 7 * 86400));
+  LCHECK(a.set("lwithin", "3") == espn::AppSet::CHANGED && a.idle_skip(kNet - 3 * 86400 - 1) &&
+         !a.idle_skip(kNet - 3 * 86400));
   LCHECK(a.set("lwithin", "1") == espn::AppSet::CHANGED && a.idle_skip(kNet - 86401) && !a.idle_skip(kNet - 86400));
-  LCHECK(a.set("lwithin", "0") == espn::AppSet::CHANGED && !a.idle_skip(kRead));
   JsonDocument doc;
-  a.set("lwithin", "30");
+  a.set("lwithin", "7");
   a.state(doc.to<JsonObject>(), kRead);
-  LCHECK(doc["within"] == 30);
+  LCHECK(doc["within"] == 7);
+  // Older saved choices: Always is 2 days, a month is a week
+  LaunchesApp old;
+  memcpy(old.prefs(), &a.settings(), sizeof(Prefs));
+  static_cast<Prefs *>(old.prefs())->within = 0;
+  old.setup();
+  LCHECK(old.settings().within == 2);
+  static_cast<Prefs *>(old.prefs())->within = 30;
+  old.setup();
+  LCHECK(old.settings().within == 7);
   espn::app_env().local = nullptr;
 }
 
@@ -318,11 +331,12 @@ void test_app() {
   LCHECK(a.settings().site == 0 && a.rules().lead_s == 0 && a.rules().go_only && a.rules().after_s == 300);
   LCHECK(a.light_at_night() && !a.takeover_in_game());
   LCHECK(a.poll_ms(kRead) == 0 && a.idle_poll_ms(kRead) == 0);
-  // Never read: its turn reads
-  LCHECK(!a.idle_skip(kRead));
+  // Never read: skipped, read while idle
+  LCHECK(a.idle_skip(kRead));
   LCHECK(read_into(a, body, kRead));
-  LCHECK(a.schedule().n == 5 && !a.idle_skip(kRead));
-  LCHECK(a.poll_ms(kRead) == kPollMs && a.idle_poll_ms(kRead) == 0);
+  // Nine days out: past the 2-day window
+  LCHECK(a.schedule().n == 5 && a.idle_skip(kRead) && !a.idle_skip(kNet - 86400));
+  LCHECK(a.poll_ms(kRead) == kPollMs && a.idle_poll_ms(kRead) == kPollMs);
   AppFrame f;
   a.frame(64, 64, kRead, f);
   LCHECK(has_text(f, "FALCON 9") && f.message.empty());
