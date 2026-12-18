@@ -36,7 +36,7 @@ constexpr uint8_t kRotOrder[kRotBits] = {0, 1, 7, 2, 8, 6, 3, 4, 5};
 // A page with nothing to show is skipped at its turn.
 // tiles: Home Assistant's tiles have one set.
 // launches: a launch to show. calendar: today's events sent.
-inline IdlePick idle_pick(uint8_t show, uint8_t mask, bool home, bool sky_empty, int64_t now, int turn_s, int teams,
+inline IdlePick idle_pick(uint8_t show, uint16_t mask, bool home, bool sky_empty, int64_t now, int turn_s, int teams,
                           int team_s, uint16_t pages = kRotDefault, bool tiles = false, bool launches = false,
                           bool calendar = false, RotTurn *turn = nullptr, const int *secs = nullptr) {
   IdlePick p;

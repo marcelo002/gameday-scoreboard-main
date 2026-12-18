@@ -4052,8 +4052,12 @@ int run_layout_tests(int &checks);
 int run_app_tests(int &checks);
 int run_f1_tests(int &checks);
 int run_app_f1_tests(int &checks);
+int run_app_golf_tests(int &checks);
+int run_board_anim_tests(int &checks);
+int run_app_nascar_tests(int &checks);
 int run_market_tests(int &checks);
 int run_markets_app_tests(int &checks);
+int run_creators_tests(int &checks);
 int run_logo_decode_tests(int &checks);
 int run_picture_tests(int &checks);
 int run_field_tests(int &checks);        // test_field.cpp
@@ -4066,6 +4070,7 @@ int run_ha_tests(int &checks);            // defined in test_ha_pages.cpp
 int run_launch_tests(int &checks);        // defined in test_launches.cpp
 int run_calendar_tests(int &checks);      // defined in test_calendar.cpp
 int run_boot_brand_tests(int &checks);    // defined in test_boot_brand.cpp
+int run_arcade_tests(int &checks);        // defined in test_arcade.cpp
 
 static void test_logo_lru() {
   using espn::LogoSlot;
@@ -9970,8 +9975,12 @@ int main() {
   failures += run_app_tests(checks);
   failures += run_f1_tests(checks);
   failures += run_app_f1_tests(checks);
+  failures += run_app_golf_tests(checks);
+  failures += run_app_nascar_tests(checks);
+  failures += run_board_anim_tests(checks);
   failures += run_market_tests(checks);
   failures += run_markets_app_tests(checks);
+  failures += run_creators_tests(checks);
   failures += run_logo_decode_tests(checks);
   failures += run_picture_tests(checks);
   failures += run_field_tests(checks);
@@ -9984,6 +9993,7 @@ int main() {
   failures += run_launch_tests(checks);
   failures += run_calendar_tests(checks);
   failures += run_boot_brand_tests(checks);
+  failures += run_arcade_tests(checks);
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

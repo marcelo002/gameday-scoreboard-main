@@ -43,7 +43,8 @@ the same ground for people; this file is the short version.
   a 2x2 and its wiring), applied at boot from a saved preference.
 - `components/saved_networks`: the up-to-five Wi-Fi networks the panel
   remembers (ESPHome keeps one), handed to the Wi-Fi component at boot.
-- `firmware/pages`: the LVGL pages drawn on the panel.
+- `firmware/pages`: the LVGL pages drawn on the panel, and packages
+  such as `arcade.yaml` (the arcade launch button).
 - `firmware/web`: the device page. `bundle.js` is generated from `app.js`
   and the team and timezone tables, and `bundle-demo.js` is the same plus
   `demo.js` (both by `scripts/build_web.py`, with comments and indentation
@@ -120,7 +121,8 @@ the same ground for people; this file is the short version.
   than editing them by hand:
   - `make -C tests review REVIEW_DIR=<r> REVIEW_FONTS=<spleen BDFs>` draws
     the canvas screens (plays, Field view, start-up and setup, weather, F1,
-    Stocks & Crypto, Flight Tracker) with the firmware's drawing code.
+    Stocks & Crypto, Flight Tracker, Golf, NASCAR) with the firmware's
+    drawing code.
   - `make -C tests board BOARD_DIR=<b> ESPHOME=<esphome 2026.10.2>` builds
     the scoreboard page for the host with real LVGL and draws the boards,
     splashes, clock, leaderboards, ticker and second area from the

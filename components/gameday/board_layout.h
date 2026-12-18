@@ -16,7 +16,7 @@ static const int kBoardRows = 64;  // the board's height on every arrangement
 // spleen_24/32 hold only clock, points and temperature glyphs.
 enum class BoardFont : uint8_t { S8, S12, S16, S24, S32 };
 // spleen_24/32's glyphs (gameday-common.yaml digit_glyphs), ° aside.
-static const char *const kBigGlyphs = " +-0123456789:AMNPRSU";
+static const char *const kBigGlyphs = " +,-.0123456789:ABKMNPRSU";
 // Every glyph drawable in spleen_24 and spleen_32.
 inline bool big_glyphs(const std::string &s) {
   for (size_t i = 0; i < s.size(); i++) {

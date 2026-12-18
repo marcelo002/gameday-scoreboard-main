@@ -395,7 +395,7 @@ void test_app() {
 
 void test_rotation() {
   using namespace espn;
-  const uint8_t both = 0xFF;
+  const uint16_t both = 0x1FF;
   const uint8_t r = (uint8_t) IdleShow::ROTATE, ls = (uint8_t) IdleShow::LAUNCHES;
   // On its own, even with no home
   LCHECK(idle_pick(ls, both, false, false, 0, 120, 0, 20).app == Display::LAUNCHES);

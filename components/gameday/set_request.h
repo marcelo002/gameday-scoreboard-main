@@ -60,13 +60,19 @@ enum class SplitShow : uint8_t {
   MARKETS = 7,
   FLIGHTS = 8,
   WEATHER = 9,
-  LAUNCHES = 10
+  GOLF = 10,
+  NASCAR = 11,
+  CREATORS = 12,
+  LAUNCHES = 13
 };
-constexpr int kSplitCount = 11;
+constexpr int kSplitCount = 14;
 static_assert((int) SplitShow::GAMEDAY + kDisplayCount == kSplitCount, "a SplitShow per display, in Display order");
 static_assert((int) SplitShow::F1 == (int) SplitShow::GAMEDAY + (int) Display::F1, "SplitShow follows Display");
 static_assert((int) SplitShow::FLIGHTS == (int) SplitShow::GAMEDAY + (int) Display::FLIGHTS, "SplitShow follows Display");
 static_assert((int) SplitShow::WEATHER == (int) SplitShow::GAMEDAY + (int) Display::WEATHER, "SplitShow follows Display");
+static_assert((int) SplitShow::NASCAR == (int) SplitShow::GAMEDAY + (int) Display::NASCAR, "SplitShow follows Display");
+static_assert((int) SplitShow::CREATORS == (int) SplitShow::GAMEDAY + (int) Display::CREATORS, "SplitShow follows Display");
+static_assert((int) SplitShow::LAUNCHES == (int) SplitShow::GAMEDAY + (int) Display::LAUNCHES, "SplitShow follows Display");
 
 // A display choice, and which display it is.
 inline bool split_display(SplitShow s, Display &d) {
@@ -79,7 +85,7 @@ inline bool split_display(SplitShow s, Display &d) {
 inline SplitShow split_of_display(Display d) { return (SplitShow) ((int) SplitShow::GAMEDAY + (int) d); }
 
 // Refuses a display the firmware lacks; Game Day always fits.
-inline bool split_allowed(int show, uint8_t displays) {
+inline bool split_allowed(int show, uint16_t displays) {
   if (show < 0 || show >= kSplitCount)
     return false;
   Display d;
@@ -141,6 +147,19 @@ inline int clamp_night_bri(int level) {
 inline int read_int(const std::string &v) {
   long n = strtol(v.c_str(), nullptr, 10);
   return n > INT_MAX ? INT_MAX : n < INT_MIN ? INT_MIN : (int) n;
+}
+
+// One or two digits below count, no leading zero; else -1.
+inline int read_choice(const std::string &v, int count) {
+  if (v.empty() || v.size() > 2 || (v.size() == 2 && v[0] == '0'))
+    return -1;
+  int n = 0;
+  for (char c : v) {
+    if (c < '0' || c > '9')
+      return -1;
+    n = n * 10 + (c - '0');
+  }
+  return n < count ? n : -1;
 }
 
 // "nfl:6" -> league + id. False for "none"/"" (id 0) or garbage. An id past
@@ -763,20 +782,17 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return true;
   }
   if (k == "split") {
-    // Plain digits only: the page sends just its choices.
+    // Just the page's choices.
     op.kind = SetKind::SPLIT;
-    const bool digits = (v.size() == 1 || (v.size() == 2 && v[0] != '0')) &&
-                        v.find_first_not_of("0123456789") == std::string::npos;
-    const int n = digits ? (v.size() == 1 ? v[0] - '0' : (v[0] - '0') * 10 + (v[1] - '0')) : -1;
-    op.value = n < kSplitCount ? n : -1;
+    op.value = read_choice(v, kSplitCount);
     return op.value >= 0;
   }
   if (k == "full")
     return on(SetKind::FULL);
   if (k == "display") {
-    // One digit, as for split; unknown displays dropped later.
+    // As for split; unknown displays dropped later.
     op.kind = SetKind::MAIN_DISPLAY;
-    op.value = v.size() == 1 && v[0] >= '0' && v[0] < '0' + kDisplayCount ? v[0] - '0' : -1;
+    op.value = read_choice(v, kDisplayCount);
     return op.value >= 0;
   }
   if (k == "clocksize" || k == "textsize") {
