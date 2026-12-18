@@ -263,7 +263,7 @@ document.body.innerHTML = `
         <div class="ctl"><label for="rocketAfter">After liftoff, show for<small>"LIFTOFF" with the direction to look.</small></label><select id="rocketAfter" aria-label="After liftoff, show for"><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>
         <div class="ctl"><label>Light the panel at night<small>Night launches are the best ones to see. Off: the countdown waits for the night hours to end.</small></label><button class="sw" id="rocketNight" aria-label="Light the panel at night"></button></div>
         <div class="ctl"><label>Launch day in the ticker<small>On launch day, the ticker mentions it, like "Falcon 9 tonight 3:53 AM, Go".</small></label><button class="sw" id="rocketDay" aria-label="Launch day in the ticker"></button></div>
-        <div class="ctl"><label for="rocketWithin">In Rotating, show the page<small>Skip the launch page until the next launch is this close.</small></label><select id="rocketWithin" aria-label="In Rotating, show the page"><option value="0">Always</option><option value="30">Launch within 30 days</option><option value="14">Launch within 14 days</option><option value="7">Launch within 7 days</option><option value="3">Launch within 3 days</option><option value="1">Launch within 1 day</option></select></div>
+        <div class="ctl"><label for="rocketWithin">In Rotating, show the page<small>Rotating skips the launch page until the next launch is this close.</small></label><select id="rocketWithin" aria-label="In Rotating, show the page"><option value="1">1 day before</option><option value="2">2 days before</option><option value="3">3 days before</option><option value="7">1 week before</option></select></div>
         <p class="hint" id="rocketNow" role="status"></p>
       </details>
       <details class="card" id="favCard">
@@ -3190,7 +3190,7 @@ const pick = (sel, v) => { if (document.activeElement !== sel && v !== undefined
 pick(site, rocketVal("lsite", "site"));
 pick($("#rocketLead"), rocketVal("llead", "lead"));
 pick($("#rocketAfter"), rocketVal("lafter", "after"));
-pick($("#rocketWithin"), rocketVal("lwithin", "within") || 0);
+pick($("#rocketWithin"), rocketVal("lwithin", "within") || 2);
 pick($("#rocketGame"), rocketVal("lgame", "game") ? 1 : 0);
 setOn($("#rocketGo"), !!rocketVal("lgo", "go"), "aria-checked");
 setOn($("#rocketNight"), !!rocketVal("lnight", "night"), "aria-checked");

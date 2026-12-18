@@ -24,7 +24,7 @@ The device page has a **Rocket launches** card:
 | **After liftoff, show for** | How long "LIFTOFF" stays up after T-0, with the direction to look: **2**, **5** (to start with) or **10 minutes**. |
 | **Light the panel at night** | On to start with: the countdown lights the panel during the night hours, even with **Dark at night** on, at the night brightness. Off: the countdown waits for the night hours to end. |
 | **Launch day in the ticker** | Off to start with. On launch day, the ticker mentions the launch, like **Falcon 9 tonight 3:53 AM, Go**. |
-| **In Rotating, show the page** | **Always** (to start with), or only when the next launch is close: **Launch within 30 days**, **14 days**, **7 days**, **3 days** or **1 day**. Until then, Rotating skips the page. |
+| **In Rotating, show the page** | How close the next launch has to be before Rotating shows the page: **1 day before**, **2 days before** (to start with), **3 days before** or **1 week before**. Until then, Rotating skips the page. |
 
 The line at the bottom of the card says what comes next, like **Next: Falcon 9, Amazon Leo from CCSFS SLC-40, Sat 3:53AM, GO. 48 miles E of home.** The direction and the distance need the home you set for the [Flight Tracker](/using/flights/) or [Weather](/using/weather/).
 
@@ -41,7 +41,7 @@ The page shows the next launch:
 
 The ticker along the bottom names the rocket, the mission, the launch site and the pad, like **Falcon 9, Amazon Leo from CCSFS SLC-40**. **CCSFS SLC-40** is Cape Canaveral Space Force Station's Space Launch Complex 40, and **KSC LC-39A** is Kennedy Space Center's Launch Complex 39A.
 
-With no launch coming up from your site, Rotating skips the page. With **In Rotating, show the page** set to a number of days, it also skips the page until the next launch is that close. With **Only launches that are Go** on, that's the next Go launch. Picking **Rocket launches** alone under **Idle display** always shows the page.
+With no launch coming up from your site, Rotating skips the page. It also skips the page until the next launch is as close as **In Rotating, show the page** says, 2 days to start with. With **Only launches that are Go** on, that's the next Go launch. Picking **Rocket launches** alone under **Idle display** always shows the page.
 
 ## The countdown
 
@@ -52,8 +52,8 @@ With **Countdown on the board** set, a launch that's Go takes over the board for
 3. **Liftoff**: **LIFTOFF**, the direction to look and how far the pad is, like **52 mi away**, for the **After liftoff, show for** time. Then the panel goes back to what it was doing.
 4. **Hold or scrub**: when the launch is put on hold, the board says **HOLD**. When its time moves later during the countdown, it says **SCRUB** and the next try, like **Sun 3:53AM**, for 10 minutes, then the new countdown starts in time.
 
-The countdown also leads the ticker, like **Falcon 9 liftoff in 42 min, look ENE**, so you see it during a game with **During a game** on **The ticker only**. A message or a timer from Home Assistant shows over the countdown while it's up.
+The countdown also leads the ticker, like **Falcon 9 liftoff in 42 min, look ENE**, so you see it during a game with **During a game** on **The ticker only**. Pages that use the bottom row for their own words, like **My teams** with its next game, leave the launch line off while they show. A message or a timer from Home Assistant shows over the countdown while it's up.
 
 ## How often the panel checks
 
-The panel reads the schedule once an hour, and every 10 minutes in the 2 hours before a launch with a time to the minute. That stays well under the free service's limit of 15 reads an hour. With **Countdown on the board** off, **Launch day in the ticker** off and **In Rotating, show the page** on **Always**, it reads only while the page or the display is on the panel.
+The panel reads the schedule once an hour, and every 10 minutes in the 2 hours before a launch with a time to the minute. That stays well under the free service's limit of 15 reads an hour. With **Rocket launches** on under **Rotating**, it keeps reading while the page is skipped, so the page comes up on time.

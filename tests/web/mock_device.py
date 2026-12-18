@@ -161,7 +161,7 @@ def weather_doc():
 def launches_doc():
     """LaunchesApp::state()'s settings, as a fresh panel has them."""
     return {"site": 0, "lead": 0, "after": 5, "go": True, "game": False, "night": True, "day": False,
-            "within": 0, "sites": list(LAUNCH_SITES), "status": "waiting"}
+            "within": 2, "sites": list(LAUNCH_SITES), "status": "waiting"}
 
 
 def launches_set(k, v):
@@ -180,7 +180,7 @@ def launches_set(k, v):
         if re.fullmatch(r"[0-9]{1,3}", v, re.ASCII) and int(v) in (2, 5, 10):
             l["after"] = int(v)
     elif k == "lwithin":
-        if re.fullmatch(r"[0-9]{1,3}", v, re.ASCII) and int(v) in (0, 1, 3, 7, 14, 30):
+        if re.fullmatch(r"[0-9]{1,3}", v, re.ASCII) and int(v) in (1, 2, 3, 7):
             l["within"] = int(v)
     elif v in ("0", "1"):
         l[{"lgo": "go", "lgame": "game", "lnight": "night", "lday": "day"}[k]] = v == "1"
