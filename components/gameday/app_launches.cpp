@@ -179,6 +179,12 @@ bool LaunchesApp::idle_skip(int64_t now) const {
   return this->sched_.l[i].net - now > (int64_t) within_days(this->prefs_.within) * 86400;
 }
 
+espn::AppContent LaunchesApp::content(int64_t now) const {
+  if (this->ok_at_ == 0)
+    return this->fails_ < kNoDataFails ? espn::AppContent::UNREAD : espn::AppContent::NONE;
+  return this->idle_skip(now) ? espn::AppContent::NONE : espn::AppContent::READY;
+}
+
 std::string LaunchesApp::ticker_warning(int64_t now, uint32_t &color) const {
   const Launch *l = nullptr;
   const Phase p = this->phase(now, &l);

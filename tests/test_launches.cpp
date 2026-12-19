@@ -296,7 +296,10 @@ void test_window() {
   LCHECK(a.set("lwithin", "2") == espn::AppSet::SAME);
   // Unread: skipped, read while idle
   LCHECK(a.idle_skip(kRead) && a.idle_poll_ms(kRead) == 0);
+  LCHECK(a.content(kRead) == espn::AppContent::UNREAD);
   LCHECK(read_into(a, slurp("fixtures/launches_florida.json"), kRead));
+  // Rotate displays: a turn only within the window
+  LCHECK(a.content(kRead) == espn::AppContent::NONE && a.content(kNet - 3600) == espn::AppContent::READY);
   LCHECK(a.idle_poll_ms(kRead) == kPollMs);
   // The next Go launch is almost 9 days out
   LCHECK(a.idle_skip(kRead) && a.idle_skip(kNet - 2 * 86400 - 1) && !a.idle_skip(kNet - 2 * 86400) &&

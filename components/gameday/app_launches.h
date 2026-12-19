@@ -67,6 +67,8 @@ class LaunchesApp final : public espn::App {
   uint32_t night_poll_ms(int64_t now) const override { return this->off_poll_ms_(now); }
   uint32_t idle_poll_ms(int64_t now) const override;
   bool idle_skip(int64_t now) const override;
+  // Rotate displays: within the window only.
+  espn::AppContent content(int64_t now) const override;
   std::string ticker_warning(int64_t now, uint32_t &color) const override;
   bool request(int64_t now, espn::AppRequest &out) override;
   bool filter(JsonDocument &f) override;

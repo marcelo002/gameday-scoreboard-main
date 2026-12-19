@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -529,18 +530,42 @@ void test_saved_choice() {
 
 // Older fork panels saved Launches as 5 and 10.
 void test_launch_renumber() {
-  uint8_t d = 5, show = 10, mark = 0;
-  PCHECK(launch_renumber(d, show, mark));
-  PCHECK(d == (uint8_t) Display::LAUNCHES && show == (uint8_t) SplitShow::LAUNCHES && mark == kLaunchRenumbered);
+  SplitPrefs sp{};
+  ForkPrefs fp{};
+  sp.display = 5;
+  sp.show = 10;
+  PCHECK(launch_renumber(sp, fp));
+  PCHECK(sp.display == (uint8_t) Display::LAUNCHES && sp.show == (uint8_t) SplitShow::LAUNCHES &&
+         fp.renumbered == kLaunchRenumbered && sp.turns == 0);
   // Only once: Golf picked later stays Golf
-  d = (uint8_t) Display::GOLF;
-  show = (uint8_t) SplitShow::GOLF;
-  PCHECK(!launch_renumber(d, show, mark));
-  PCHECK(d == (uint8_t) Display::GOLF && show == (uint8_t) SplitShow::GOLF);
+  sp.display = (uint8_t) Display::GOLF;
+  sp.show = (uint8_t) SplitShow::GOLF;
+  PCHECK(!launch_renumber(sp, fp));
+  PCHECK(sp.display == (uint8_t) Display::GOLF && sp.show == (uint8_t) SplitShow::GOLF);
   // Other choices keep their numbers
-  uint8_t d2 = (uint8_t) Display::WEATHER, s2 = (uint8_t) SplitShow::FLIGHTS, m2 = 0;
-  PCHECK(launch_renumber(d2, s2, m2));
-  PCHECK(d2 == (uint8_t) Display::WEATHER && s2 == (uint8_t) SplitShow::FLIGHTS && m2 == kLaunchRenumbered);
+  SplitPrefs s2{};
+  ForkPrefs f2{};
+  s2.display = (uint8_t) Display::WEATHER;
+  s2.show = (uint8_t) SplitShow::FLIGHTS;
+  PCHECK(launch_renumber(s2, f2));
+  PCHECK(s2.display == (uint8_t) Display::WEATHER && s2.show == (uint8_t) SplitShow::FLIGHTS &&
+         f2.renumbered == kLaunchRenumbered);
+  // The last build's marker sat in turns: cleared, not moved
+  SplitPrefs s3{};
+  ForkPrefs f3{};
+  s3.display = (uint8_t) Display::LAUNCHES;
+  s3.turns = kTurnsOn;
+  PCHECK(launch_renumber(s3, f3));
+  PCHECK(s3.turns == 0 && s3.display == (uint8_t) Display::LAUNCHES && f3.renumbered == kLaunchRenumbered);
+  // Rotation saved by upstream: left as it is
+  SplitPrefs s4{};
+  ForkPrefs f4{};
+  s4.display = (uint8_t) Display::GOLF;
+  s4.turns = kTurnsOn | kTurnsChosen;
+  s4.turn_mask = 0x21;
+  PCHECK(launch_renumber(s4, f4));
+  PCHECK(s4.turns == (kTurnsOn | kTurnsChosen) && s4.display == (uint8_t) Display::GOLF && s4.turn_mask == 0x21);
+  PCHECK(offsetof(SplitPrefs, turns) == 10 && sizeof(ForkPrefs) == 8);
 }
 
 void test_recap_one_league() {
