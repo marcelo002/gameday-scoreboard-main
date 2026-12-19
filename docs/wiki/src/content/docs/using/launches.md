@@ -43,6 +43,8 @@ The ticker along the bottom names the rocket, the mission, the launch site and t
 
 With no launch coming up from your site, Rotating skips the page. It also skips the page until the next launch is as close as **In Rotating, show the page** says, 2 days to start with. With **Only launches that are Go** on, that's the next Go launch. Picking **Rocket launches** alone under **Idle display** always shows the page.
 
+With **Rotate displays** on under **On the panel**, **Rocket Launches** takes a turn on the main board too, with its own tick and time. It follows the same rule: it gets a turn only once the next launch is as close as **In Rotating, show the page** says, and it's skipped until then. See [Rotate displays](/using/device-page/#rotate-displays).
+
 ## The countdown
 
 With **Countdown on the board** set, a launch that's Go takes over the board for the time you picked before liftoff:

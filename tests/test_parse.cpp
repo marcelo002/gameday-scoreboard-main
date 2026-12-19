@@ -4071,6 +4071,7 @@ int run_launch_tests(int &checks);        // defined in test_launches.cpp
 int run_calendar_tests(int &checks);      // defined in test_calendar.cpp
 int run_boot_brand_tests(int &checks);    // defined in test_boot_brand.cpp
 int run_arcade_tests(int &checks);        // defined in test_arcade.cpp
+int run_turns_tests(int &checks);         // defined in test_turns.cpp
 
 static void test_logo_lru() {
   using espn::LogoSlot;
@@ -9994,6 +9995,7 @@ int main() {
   failures += run_calendar_tests(checks);
   failures += run_boot_brand_tests(checks);
   failures += run_arcade_tests(checks);
+  failures += run_turns_tests(checks);
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

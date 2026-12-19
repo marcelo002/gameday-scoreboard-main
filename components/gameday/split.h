@@ -8,6 +8,7 @@
 
 #include "recap.h"
 #include "set_request.h"
+#include "turns.h"
 #include "watch.h"
 
 namespace espn {
@@ -41,19 +42,51 @@ inline const char *split_at_key(SplitAt a) {
 // A saved choice this firmware reads; else defaults.
 inline bool split_saved_ok(uint8_t show) { return show < kSplitCount; }
 
+// gameday_split_v1; fixed size: resizing it resets every setting.
+struct SplitPrefs {
+  uint8_t show;
+  uint8_t team_league;
+  uint32_t team_id;     // 0 means no team
+  uint8_t display;      // the main area's Display, 0 on older panels
+  uint8_t full;         // 1: that display fills the panel
+  uint8_t game_board;   // 1 Field view; 0, older panels too, Scoreboard
+  uint8_t area_detail;  // Game details in the area; 0 off
+  uint8_t turns;        // kTurnsOn, kTurnsChosen; 0 on older panels
+  uint16_t turn_mask;   // bit per Display in the rotation
+  uint16_t turn_secs;   // 2 bits per Display, turn_code
+  uint8_t spare[1];
+} __attribute__((packed));
+static_assert(sizeof(SplitPrefs) == 16, "SplitPrefs keeps its size, or every setting in it resets");
+
+// Fork-only settings, a blob of their own.
+struct ForkPrefs {
+  uint8_t renumbered;   // kLaunchRenumbered once moved
+  uint8_t launch_turn;  // Launches' turn_code
+  uint8_t spare[6];
+} __attribute__((packed));
+static_assert(sizeof(ForkPrefs) == 8, "ForkPrefs keeps its size, or its settings reset");
+
 // Older fork builds saved Launches as display 5, area 10.
 constexpr uint8_t kLaunchOldDisplay = 5;
 constexpr uint8_t kLaunchOldSplit = 10;
 constexpr uint8_t kLaunchRenumbered = 1;
-// Moves those once; true when the prefs changed.
-inline bool launch_renumber(uint8_t &display, uint8_t &show, uint8_t &mark) {
-  if (mark == kLaunchRenumbered)
+// Moves those once; true when both blobs need saving.
+inline bool launch_renumber(SplitPrefs &sp, ForkPrefs &fp) {
+  if (fp.renumbered == kLaunchRenumbered)
     return false;
-  if (display == kLaunchOldDisplay)
-    display = (uint8_t) Display::LAUNCHES;
-  if (show == kLaunchOldSplit)
-    show = (uint8_t) SplitShow::LAUNCHES;
-  mark = kLaunchRenumbered;
+  fp.renumbered = kLaunchRenumbered;
+  // On alone: the last build's marker, already moved
+  if (sp.turns == kTurnsOn) {
+    sp.turns = 0;
+    return true;
+  }
+  // Rotation was set: not an older fork panel
+  if (sp.turns != 0)
+    return true;
+  if (sp.display == kLaunchOldDisplay)
+    sp.display = (uint8_t) Display::LAUNCHES;
+  if (sp.show == kLaunchOldSplit)
+    sp.show = (uint8_t) SplitShow::LAUNCHES;
   return true;
 }
 
@@ -208,6 +241,23 @@ inline AreaView area_view(const AreaInputs &in) {
 
 // The display drawn in the area for show, if any.
 inline bool area_app(SplitShow show, Display &d) { return split_display(show, d) && d != Display::GAMEDAY; }
+
+// Rotate displays' choices: never the area's own display.
+inline uint16_t turn_eligible(uint16_t ticked, uint16_t have, SplitShow area, bool full, SplitAt at) {
+  uint16_t m = ticked & have;
+  Display d;
+  if (split_display(area, d))
+    m &= (uint16_t) ~(1u << (int) d);
+  // Full screen: each Scoreboard turn would relayout
+  if (full && at != SplitAt::NONE)
+    m &= (uint16_t) ~1u;
+  return m;
+}
+
+// The area's Scoreboard already shows a live game.
+inline bool turn_area_board(uint8_t show, bool full, SplitAt at) {
+  return !(full && at != SplitAt::NONE) && split_effective(show, at) == SplitShow::GAMEDAY;
+}
 
 // The clock, or the date under the board's clock.
 inline bool area_clock(AreaView v) { return v == AreaView::CLOCK || v == AreaView::DATE; }

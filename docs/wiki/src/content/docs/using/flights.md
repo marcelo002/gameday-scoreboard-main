@@ -27,6 +27,8 @@ The device page has a **Flight Tracker** card. It needs a home location before i
 
 4. Choose **Flight Tracker** under **Showing** in the Panel card, or under **Shows** for the second area.
 
+With [Rotate displays](/using/device-page/#rotate-displays) on, the Flight Tracker is skipped with no home location, with no planes near even at the widest distance it reads, and while it can't reach any of its sources. It reads planes just before its turn.
+
 The home is [Weather](/using/weather/)'s too: setting or clearing it in the Flight Tracker card or the Weather card changes both.
 
 **Planes near** shows the spot the panel has, with **Clear** to remove it. The line at the bottom of the card says what the panel is doing, like **12 planes nearby, from Flightradar24.**
