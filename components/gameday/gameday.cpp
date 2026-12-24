@@ -3336,7 +3336,7 @@ bool GamedayComponent::idle_update_() {
   if ((s.night || s.dim) && this->launch_want_(s.night))
     s.dark = s.dim = false;
   // So does an alert kept up at night
-  if (s.night && ::espn::ha_alert_top(this->ha_.alerts(), true) != nullptr)
+  if (s.night && this->night_alert_up())
     s.dark = s.dim = false;
   const bool main_changed = mv != this->main_view_ || pick_changed;
   this->main_view_ = mv;
@@ -7337,6 +7337,9 @@ void GamedayComponent::draw_main_app_(bool quiet) {
   if (this->main_view_ == ::espn::MainView::CLOCK) {
     af.game_state = "NOT_FOUND";
     this->clock_fields_(af, true);
+    // A night alert has the ticker alone
+    if (this->idle_.night && this->night_alert_up())
+      af.status_text.clear();
     af.clock = true;  // also during a visit, which skips it
     af.board = af.board_card = false;
   } else {
@@ -7837,6 +7840,9 @@ void GamedayComponent::idle_fields_(UpdateFields &f) {
   if (v == ::espn::IdleView::CLOCK) {
     out.game_state = "NOT_FOUND";
     this->clock_fields_(out, true);
+    // A night alert has the ticker alone
+    if (this->idle_.night && this->night_alert_up())
+      out.status_text.clear();
   }
   out.board = false;
   out.board_card = false;

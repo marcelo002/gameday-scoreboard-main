@@ -460,7 +460,7 @@ An alert stays in the ticker until Home Assistant takes it down, for things that
 - During play in a game you follow, the ticker keeps the game and only the dot shows. The alert's words come back at a break, between periods, at halftime and before and after the game.
 - Pages that use the bottom row for their own words, like **My teams** with its next game, leave alerts and the dot off while they show.
 - Up to four can be up at once; a fifth takes the place of the oldest.
-- Alerts don't show during the night hours, and come back after them if they're still up. One sent with `set_night_alert` does show: with **Dark at night** on, the panel stays lit at the night brightness, with the clock and the alert, until the alert is cleared, then goes dark. It doesn't light a panel you turned off with **Power**. Sending the same name with `set_alert` makes it a usual alert again.
+- Alerts don't show during the night hours, and come back after them if they're still up. One sent with `set_night_alert` does show: with **Dark at night** on, the panel stays lit at the night brightness, with the clock and the alert, until the alert is cleared, then goes dark. The clock's ticker leaves out the next game meanwhile, so the alert has it to itself. It doesn't light a panel you turned off with **Power**. Sending the same name with `set_alert` makes it a usual alert again.
 - The [device page](/using/device-page/#home-assistant-alerts) lists them, each with a **Clear** button.
 - The panel keeps alerts until it restarts.
 
