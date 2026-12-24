@@ -2592,12 +2592,13 @@ void GamedayComponent::ha_clear_message() {
 }
 
 void GamedayComponent::ha_alert(const std::string &name, const std::string &message, const std::string &icon,
-                                const std::string &color) {
+                                const std::string &color, bool night) {
   ::espn::HaAlert a;
   a.name = panel_text(name);
   a.text = panel_text(message);
   a.icon = ::espn::ha_alert_icon(icon);
   a.color = ::espn::ha_color(color, 0xFFFFFF);
+  a.night = night;
   if (a.name.empty()) {
     ESP_LOGW(TAG, "Home Assistant alert refused: no name");
     return;
@@ -3333,6 +3334,9 @@ bool GamedayComponent::idle_update_() {
     s.dark = false;
   // So does the launch countdown, if allowed
   if ((s.night || s.dim) && this->launch_want_(s.night))
+    s.dark = s.dim = false;
+  // So does an alert kept up at night
+  if (s.night && ::espn::ha_alert_top(this->ha_.alerts(), true) != nullptr)
     s.dark = s.dim = false;
   const bool main_changed = mv != this->main_view_ || pick_changed;
   this->main_view_ = mv;
@@ -8072,12 +8076,14 @@ void GamedayComponent::draw_(const UpdateFields &f) {
   board_ticker_lead(row_busy ? std::string() : this->ticker_warning_(color), color);
   // Home Assistant's alerts: words between plays, the dot always
   const auto &alerts = this->ha_.alerts();
-  const bool shown = !alerts.empty() && !this->idle_.night && !this->demo_playing_() && !row_busy;
+  const bool night = this->idle_.night;
+  const ::espn::HaAlert *top = ::espn::ha_alert_top(alerts, night);
+  const bool shown = top != nullptr && !this->demo_playing_() && !row_busy;
   std::vector<TickerSpan> spans;
   std::string words;
   if (::espn::ha_alert_words(shown, f.game_state, this->ha_game_().status_name))
-    words = ::espn::ha_alert_lead(alerts, spans);
-  board_ticker_alerts(words, spans, shown ? alerts.back().color : 0);
+    words = ::espn::ha_alert_lead(alerts, spans, night);
+  board_ticker_alerts(words, spans, shown ? top->color : 0);
 #endif
   for (auto &cb : this->callbacks_)
     cb(f);

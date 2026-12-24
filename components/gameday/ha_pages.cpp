@@ -482,7 +482,7 @@ bool HaPages::set_alert(HaAlert a) {
   for (HaAlert &cur : this->alerts_) {
     if (cur.name != a.name)
       continue;
-    const bool same = cur.text == a.text && cur.color == a.color && cur.icon == a.icon;
+    const bool same = cur.text == a.text && cur.color == a.color && cur.icon == a.icon && cur.night == a.night;
     cur = std::move(a);
     return !same;
   }
@@ -503,10 +503,20 @@ bool HaPages::clear_alert(const std::string &name) {
   return this->alerts_.size() != before;
 }
 
-std::string ha_alert_lead(const std::vector<HaAlert> &alerts, std::vector<esphome::gameday::TickerSpan> &spans) {
+const HaAlert *ha_alert_top(const std::vector<HaAlert> &alerts, bool night) {
+  for (size_t i = alerts.size(); i-- > 0;)
+    if (!night || alerts[i].night)
+      return &alerts[i];
+  return nullptr;
+}
+
+std::string ha_alert_lead(const std::vector<HaAlert> &alerts, std::vector<esphome::gameday::TickerSpan> &spans,
+                          bool night) {
   std::string out;
   for (size_t i = alerts.size(); i-- > 0;) {
     const HaAlert &a = alerts[i];
+    if (night && !a.night)
+      continue;
     const std::string glyph = ha_alert_glyph(a.icon);
     std::string one = glyph;
     if (!glyph.empty() && !a.text.empty())
