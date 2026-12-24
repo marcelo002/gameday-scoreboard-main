@@ -343,7 +343,28 @@ api:
           description: A name like red or green, or a hex color like "#FF8C1E".
           example: "orange"
       then:
-        - lambda: 'id(gameday_ctl).ha_alert(name, message, icon, color);'
+        - lambda: 'id(gameday_ctl).ha_alert(name, message, icon, color, false);'
+    - action: set_night_alert
+      description: Like set_alert, but it shows in the night hours too and keeps the panel lit for it.
+      variables:
+        name:
+          type: string
+          description: A short name to clear it by later.
+          example: "bins"
+        message:
+          type: string
+          description: Up to 32 characters.
+          example: "Recycling out tonight"
+        icon:
+          type: string
+          description: package, washer, garage, battery, ac, door, bell, warning, trash, mail, car, home, check, info, timer, water or none.
+          example: "trash"
+        color:
+          type: string
+          description: A name like red or green, or a hex color like "#FF8C1E".
+          example: "blue"
+      then:
+        - lambda: 'id(gameday_ctl).ha_alert(name, message, icon, color, true);'
     - action: clear_alert
       description: Take an alert down. An empty name clears them all.
       variables:

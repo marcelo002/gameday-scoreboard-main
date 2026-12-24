@@ -367,8 +367,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void ha_message(const std::string &text, int seconds, const std::string &color, const std::string &icon);
   void ha_clear_message();
   // Stays in the ticker until cleared; "" clears all.
+  // night: shows, and lights the panel, at night too.
   void ha_alert(const std::string &name, const std::string &message, const std::string &icon,
-                const std::string &color);
+                const std::string &color, bool night);
   void ha_clear_alert(const std::string &name);
   void ha_timer(const std::string &name, int seconds, bool paused);
   void ha_clear_timer(const std::string &name);

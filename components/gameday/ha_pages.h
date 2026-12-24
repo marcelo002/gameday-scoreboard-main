@@ -62,6 +62,7 @@ struct HaAlert {
   std::string text;
   uint32_t color{0xFFFFFF};
   uint8_t icon{0};  // 0 none, else kHaAlertIcons index + 1
+  bool night{false};  // shows, and lights the panel, at night
 };
 constexpr size_t kHaAlerts = 4;
 constexpr size_t kHaAlertNameMax = 24;
@@ -142,8 +143,11 @@ constexpr int kAlertDotPx = 3, kAlertDotGap = 1, kAlertDotRoom = 5;
 // Its rows centered in the ticker's.
 inline int alert_dot_dy(int rows) { return (rows - kAlertDotPx) / 2; }
 
+// The newest alert to show now; nullptr for none.
+const HaAlert *ha_alert_top(const std::vector<HaAlert> &alerts, bool night);
 // Alerts for the ticker, newest first, each its color.
-std::string ha_alert_lead(const std::vector<HaAlert> &alerts, std::vector<esphome::gameday::TickerSpan> &spans);
+std::string ha_alert_lead(const std::vector<HaAlert> &alerts, std::vector<esphome::gameday::TickerSpan> &spans,
+                          bool night = false);
 // Words in the ticker: not while play runs.
 inline bool ha_alert_words(bool shown, const std::string &game_state, const std::string &status_name) {
   return shown && !(game_state == "IN" && status_name == "STATUS_IN_PROGRESS");

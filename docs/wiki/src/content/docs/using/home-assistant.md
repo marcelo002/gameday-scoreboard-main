@@ -417,7 +417,7 @@ Home Assistant can put things on the panel too: a message from an automation, an
 
 None of these light a panel you turned off with **Power**, and a restart or an update leaves it dark too. Turn **Power** on first if an automation's message has to be seen.
 
-Nothing from Home Assistant shows during the [night hours](/using/brightness-and-clock/#night-hours): a message that comes in then is dropped, a timer runs on without lighting the panel, and alerts wait for the morning.
+During the [night hours](/using/brightness-and-clock/#night-hours) only an alert sent with `set_night_alert` shows: a message that comes in then is dropped, a timer runs on without lighting the panel, and other alerts wait for the morning.
 
 ### Messages
 
@@ -452,6 +452,7 @@ An alert stays in the ticker until Home Assistant takes it down, for things that
 | Action | What it does |
 | --- | --- |
 | `set_alert` | Puts up an alert: a `name` to clear it by (like `package`), a `message` (up to 32 characters), an `icon` (package, washer, garage, battery, ac, door, bell, warning, trash, mail, car, home, check, info, timer, water or none) and a `color`, as for messages. The same name again changes that alert. |
+| `set_night_alert` | The same as `set_alert`, for something you can't miss: it shows during the night hours too, and keeps the panel lit for it. |
 | `clear_alert` | Takes the alert with that `name` down, or every alert with an empty name. |
 
 - Each alert leads the ticker in its color, with its small icon in front, like **Package out front**, on the game board and on every page with a ticker. Two or more go newest first.
@@ -459,7 +460,7 @@ An alert stays in the ticker until Home Assistant takes it down, for things that
 - During play in a game you follow, the ticker keeps the game and only the dot shows. The alert's words come back at a break, between periods, at halftime and before and after the game.
 - Pages that use the bottom row for their own words, like **My teams** with its next game, leave alerts and the dot off while they show.
 - Up to four can be up at once; a fifth takes the place of the oldest.
-- Alerts don't show during the night hours, and come back after them if they're still up.
+- Alerts don't show during the night hours, and come back after them if they're still up. One sent with `set_night_alert` does show: with **Dark at night** on, the panel stays lit at the night brightness, with the clock and the alert, until the alert is cleared, then goes dark. It doesn't light a panel you turned off with **Power**. Sending the same name with `set_alert` makes it a usual alert again.
 - The [device page](/using/device-page/#home-assistant-alerts) lists them, each with a **Clear** button.
 - The panel keeps alerts until it restarts.
 

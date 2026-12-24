@@ -298,6 +298,28 @@ void test_alerts() {
   std::vector<TickerSpan> empty;
   HCHECK(ha_alert_lead({}, empty).empty() && empty.empty());
 
+  // At night, only the ones kept up for it
+  HCHECK(ha_alert_top({}, false) == nullptr && ha_alert_top({}, true) == nullptr);
+  HCHECK(ha_alert_top(two.alerts(), false)->name == "washer" && ha_alert_top(two.alerts(), true) == nullptr);
+  HCHECK(ha_alert_lead(two.alerts(), empty, true).empty() && empty.empty());
+  HaAlert bins;
+  bins.name = "bins";
+  bins.text = "Recycling out tonight";
+  bins.icon = ha_alert_icon("trash");
+  bins.color = 0x3C78FF;
+  HCHECK(two.set_alert(bins) && ha_alert_top(two.alerts(), true) == nullptr);
+  bins.night = true;
+  HCHECK(two.set_alert(bins) && !two.set_alert(bins));  // night alone is a change
+  HCHECK(ha_alert_top(two.alerts(), true)->name == "bins");
+  HaAlert late = w;
+  late.name = "late";
+  HCHECK(two.set_alert(late) && ha_alert_top(two.alerts(), false)->name == "late");
+  HCHECK(ha_alert_top(two.alerts(), true)->name == "bins");
+  std::vector<esphome::gameday::TickerSpan> dark;
+  HCHECK(ha_alert_lead(two.alerts(), dark, true) == ha_alert_glyph(bins.icon) + " Recycling out tonight");
+  HCHECK(dark.size() == 1 && dark[0].rgb == 0x3C78FF);
+  HCHECK(two.clear_alert("bins") && ha_alert_top(two.alerts(), true) == nullptr);
+
   // A fifth drops the oldest
   HaPages full;
   for (int i = 0; i < 5; i++) {
