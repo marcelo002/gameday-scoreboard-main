@@ -371,6 +371,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void ha_alert(const std::string &name, const std::string &message, const std::string &icon,
                 const std::string &color, bool night);
   void ha_clear_alert(const std::string &name);
+  // An alert kept up at night is waiting.
+  bool night_alert_up() const { return ::espn::ha_alert_top(this->ha_.alerts(), true) != nullptr; }
   void ha_timer(const std::string &name, int seconds, bool paused);
   void ha_clear_timer(const std::string &name);
   void ha_tile(int slot, const std::string &label, const std::string &value, const std::string &color);
